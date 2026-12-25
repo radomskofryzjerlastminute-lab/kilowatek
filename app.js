@@ -188,7 +188,7 @@
     $('tarInfo').innerHTML = D.ust.cena ? `<label>Cena za 1 kWh z rachunku (zł)<input id="wCena" inputmode="decimal" value="${pole(D.ust.cena)}"></label>` : `<table><tr><td>${T === 'G11' ? 'Cały dzień' : 'Droższe godziny'}</td><td>${zl(c[0])}/kWh</td></tr>${T === 'G11' ? '' : `<tr><td>Tańsze godziny</td><td>${zl(c[1])}/kWh</td></tr>`}</table>${T === 'G11' ? '' : `<p class="op">Taniej: 22–6 oraz ${new Date().getMonth() >= 3 && new Date().getMonth() <= 8 ? '15–17' : '13–15'}${T === 'G12w' ? ', weekendy i święta' : ''}. Teraz jest <b>${strefa(new Date(), T) ? 'taniej' : 'drożej'}</b>.</p>`}<label class="ptak"><input type="checkbox" id="faza"${D.ust.faza ? ' checked' : ''}> Mam instalację trójfazową (siła)</label><p class="op">Stawki PGE ${rokSt()}, z VAT. Taryfę znajdziesz na rachunku.</p>`;
     if ($('wCena')) $('wCena').onchange = e => { const v = num(e.target.value); if (v > .1 && v < 5) { D.ust.cena = v; zapisz(); toast('Zapisane'); } else toast('Wpisz cenę, np. 1,09'); };
     if ($('faza')) $('faza').onchange = e => { D.ust.faza = e.target.checked ? 1 : 0; zapisz(); };
-    renderKeys('gemini'); renderKeys('claude'); aiSummary();
+    renderKeys('gemini'); renderKeys('claude'); aiSummary(); renderAiLog();
   }
   function rysuj(){
     $('cena').textContent = D.ust.cena ? zl(D.ust.cena) + '/kWh' : D.ust.tar + ' · ' + zl(ceny(D.ust.tar)[0]);
@@ -485,6 +485,42 @@
     const c = aiCfg(); const n = c.keys.gemini.length + c.keys.claude.length;
     $('aiActive').textContent = n ? '' : '';
   }
+  function renderAiLog(){
+    let l = []; try { l = JSON.parse(localStorage.getItem('kilowatek:ai-log') || '[]'); } catch {}
+    $('aiLogBox').innerHTML = l.length ? l.map(x => {
+      const d = new Date(x.at);
+      return `<div class="wpis">${pad(d.getHours())}:${pad(d.getMinutes())} ${x.ok ? '✓' : '✗'} ${esc(x.prov ? PROV[x.prov] : '')} ${esc(x.model || '')}${x.img ? ' (zdjęcie)' : ''}${x.ms ? ' · ' + fmt1(x.ms / 1000) + ' s' : ''}${x.msg ? '<br><span' + (x.ok ? ' class="op"' : '') + '>' + esc(x.msg) + '</span>' : ''}</div>`;
+    }).join('') : 'Brak wpisów.';
+  }
+  // Test każdego klucza: krótkie zapytanie tekstowe, czas i dokładny błąd.
+  $('aiDiag').onclick = async () => {
+    const out = $('aiDiagOut'), c = aiCfg(), rows = [];
+    if (!hasAnyKey(c)) { out.textContent = 'Najpierw dodaj klucz.'; return; }
+    $('aiDiag').disabled = true;
+    const draw = () => out.innerHTML = rows.join('');
+    if (!navigator.onLine) rows.push('<div class="status-err">Telefon jest offline.</div>');
+    for (const prov of ['gemini', 'claude']) for (const [i, k] of c.keys[prov].entries()) {
+      const idx = rows.push(`<div>Sprawdzam: ${PROV[prov]} ${keyName(k, i)}…</div>`) - 1; draw();
+      const t0 = performance.now(), tw = withTimeout(null, 45000);
+      try {
+        await pickModel(prov, k.key, true);
+        const cfg = aiCfg(), model = prov === 'gemini' ? cfg.geminiModel : cfg.claudeModel;
+        parseJson(await callProvider(prov, k.key, cfg, 'Odpowiedz wyłącznie JSON-em: {"ok":true}', null, tw.signal));
+        const s = fmt1((performance.now() - t0) / 1000);
+        markKey(prov, k.id, { state:'ok', until:0, note:'', lastOk:Date.now() });
+        rows[idx] = `<div class="status-ok">✓ ${PROV[prov]} ${keyName(k, i)} · ${esc(model)} · ${s} s</div>`;
+        aiLog({ prov, model, ok:true, ms:performance.now() - t0, msg:'test' });
+      } catch (e) {
+        const msg = tw.isTimeout() ? 'brak odpowiedzi po 45 s' : (e && e.message) || String(e);
+        const kind = e && e.kind;
+        if (kind === 'invalid') markKey(prov, k.id, { state:'invalid', until:0 });
+        rows[idx] = `<div class="status-err">✗ ${PROV[prov]} ${keyName(k, i)}: ${esc(msg)}</div>`;
+        aiLog({ prov, ok:false, ms:performance.now() - t0, msg:'test: ' + msg });
+      } finally { tw.done(); }
+      draw();
+    }
+    $('aiDiag').disabled = false; aiSummary(); renderKeys('gemini'); renderKeys('claude'); renderAiLog();
+  };
 
   // ---------- okna (przycisk Wstecz w telefonie zamyka okno) ----------
   const okna = []; let pomin = null;
@@ -654,6 +690,8 @@
   $('kwPaste').onclick = async () => { try { kwDodaj(await navigator.clipboard.readText()); } catch { $('kwStatus').textContent = 'Przytrzymaj palec w polu niżej i wybierz „Wklej”.'; $('kwKey').focus(); } };
   $('kwAdd').onclick = () => kwDodaj($('kwKey').value); $('kwOtworz').onclick = kreator;
   window.KW_poKluczu = () => { const m = maAI(); $('kwOtworz').hidden = m; };
+
+  $('aiDz').addEventListener('toggle', renderAiLog);
 
   // ---------- kopia danych (bez kluczy) ----------
   $('kopZ').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ app:'kilowatek', dane:D })], { type:'application/json' })); a.download = 'kilowatek-kopia-' + todayKey() + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2e3); };
