@@ -1,8 +1,8 @@
 // Kilowatek: działanie bez internetu. Po każdej zmianie plików podbij numer wersji.
-const CACHE = 'kilowatek-v3';
+const CACHE = 'kilowatek-v4';
 // duże pliki czytnika rachunków: pobierane raz, przy pierwszym użyciu (zmień numer, gdy podmienisz pliki w ocr/)
 const OCR = 'kilowatek-ocr-1';
-const PLIKI = ['./', 'index.html', 'style.css', 'app.js', 'asystent.js', 'dane.js', 'ikony.js', 'ocz.js', 'manifest.webmanifest', 'ikona.svg', 'ikona-192.png', 'minutek-stoi.webp', 'font-barlow-latin-500.woff2', 'font-barlow-latin-700.woff2', 'font-barlow-latin-ext-500.woff2', 'font-barlow-latin-ext-700.woff2', 'font-barlow-condensed-latin-700.woff2', 'font-barlow-condensed-latin-ext-700.woff2'];
+const PLIKI = ['./', 'index.html', 'style.css', 'app.js', 'asystent.js', 'dane.js', 'ikony.js', 'ocz.js', 'dodaj.js', 'manifest.webmanifest', 'ikona.svg', 'ikona-192.png', 'minutek-stoi.webp', 'font-barlow-latin-500.woff2', 'font-barlow-latin-700.woff2', 'font-barlow-latin-ext-500.woff2', 'font-barlow-latin-ext-700.woff2', 'font-barlow-condensed-latin-700.woff2', 'font-barlow-condensed-latin-ext-700.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => Promise.all(PLIKI.map(u => c.add(new Request(u, { cache:'reload' })).catch(() => {})))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('kilowatek-') && x !== CACHE && x !== OCR).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

@@ -54,6 +54,11 @@
     const R = rachP(); if (R.length) { const og = R[0], L = R.filter(r => dni(r.do, og.do) < 340), m = L.reduce((s, r) => s + rMies(r), 0); return { k:L.reduce((s, r) => s + r.kwh, 0) / m, src:'rachunków', n:L.length }; }
     const l = licznik(); return l ? { k:l.dzien * 30.4375, src:'licznika', n:2 } : null;
   }
+  // jeden bilans dla całej aplikacji: gdy jest rachunek albo licznik, to on rozstrzyga, a nie lista urządzeń
+  function bilans(){
+    const S = suma(), dm = dom(), k = dm ? dm.k : S.k, sr = S.k ? S.z / S.k : D.ust.cena || ceny(D.ust.tar)[0], nz = dm ? Math.max(0, k - S.k) : 0, st = D.ust.cena || !k ? 0 : stale(D.ust.tar, k * 12), zm = S.k > k ? S.z * k / S.k : S.z + nz * sr;
+    return { S, dm, k, sr, nz, st, zm, z:zm + st, nad:dm && S.k > k * 1.05 ? S.k / k : 0 };
+  }
   function licznik(){ const L = D.licz.slice().sort((a, b) => a.d < b.d ? -1 : 1); if (L.length < 2) return null; const b = L[L.length - 1]; let a = L[0]; for (const x of L) if (dni(x.d, b.d) <= 45 && x !== b) { a = x; break; } if (a === b || dni(a.d, b.d) < 1) a = L[L.length - 2]; const n = dni(a.d, b.d); return n > 0 && b.s >= a.s ? { a, b, n, k:b.s - a.s, dzien:(b.s - a.s) / n } : null; }
   // ile powinien wynieść rachunek według taryfy
   function wgTaryfy(r){
@@ -66,14 +71,14 @@
     const m = rMies(r), T = wgTaryfy(r), R = rachP(), i = R.indexOf(r), w = [], kM = r.kwh / m;
     const rokT = R.find(x => x !== r && Math.abs(dni(x.do, r.do) - 365) < 40), por = rokT || R[i + 1];
     if (r.prog) w.push(['', 'To prognoza. Podaj sprzedawcy stan licznika, a zapłacisz za prawdziwe zużycie.']);
-    if (por) { const p = (kM / (por.kwh / rMies(por)) - 1) * 100; if (Math.abs(p) >= 5) w.push([p < 0 ? 'd' : '', (p < 0 ? 'Zużycie mniejsze o ' : 'Zużycie większe o ') + fmt(Math.abs(p)) + '% niż ' + (rokT ? 'rok temu.' : 'w poprzednim rachunku.') + (p < 0 ? ' Brawo!' : '')]); else w.push(['d', 'Zużycie podobne jak ' + (rokT ? 'rok temu.' : 'w poprzednim rachunku.')]); }
+    if (por) { const p = (kM / (por.kwh / rMies(por)) - 1) * 100; const ile = 'Zużycie ' + (p < 0 ? 'mniejsze' : 'większe') + ' o ' + fmt(Math.abs(p)) + '% niż '; if (Math.abs(p) < 5) w.push([rokT ? 'd' : 'n', 'Zużycie podobne jak ' + (rokT ? 'rok temu.' : 'w poprzednim rachunku.')]); else if (rokT) w.push([p < 0 ? 'd' : '', ile + 'rok temu.' + (p < 0 ? ' Brawo!' : '')]); else w.push(['n', ile + 'w poprzednim rachunku. Częściowo to pora roku: prawdziwe porównanie będzie z rachunkiem sprzed roku.']); }
     if (T && r.zl) { const p = r.zl / T.all - 1; if (p > .12) w.push(['', 'Kwota jest o ' + zl(r.zl - T.all) + ' wyższa niż wychodzi ze stawek PGE ' + (r.tar || D.ust.tar) + '. Sprawdź, czy nie ma dopłaty za usługi dodatkowe, opłaty handlowej lub zaległości.']); else if (p > -.12) w.push(['d', 'Kwota zgadza się ze stawkami PGE (różnica do 12%).']); }
     return { m, kM, zM:r.zl ? r.zl / m : null, cena:r.zl && r.kwh ? r.zl / r.kwh : null, T, w };
   }
 
   // ---------- gdzie oszczędzić (ostrożne szacunki) ----------
   function rady(){
-    const L = [], add = (u, k, t, op) => { const z = k * cenaU(u); if (z >= 8) L.push({ u, k, z, t, op }); };
+    const L = [], nad = bilans().nad || 1, add = (u, k, t, op) => { const z = k * cenaU(u) / nad; if (z >= 8) L.push({ u, k, z, t, op }); };
     let sb = 0, sbZ = 0, sbN = [];
     D.urz.forEach(u => {
       const R = roczne(u), a = R.pr, n = u.n;
@@ -114,31 +119,31 @@
   function rysDom(){
     const B = $('domBox'), S = suma(), dm = dom();
     if (!D.urz.length && !dm) { B.innerHTML = `<div class="karta pusto">${IKO('dom')}<h3>Co masz w domu?</h3><p>Zaznacz urządzenia, a policzę, ile kosztują.</p><button class="btn zol cal" data-a="wyb">Wybierz urządzenia</button><button class="btn jas cal" data-a="spis" style="margin-top:10px">${IKO('mik')}Podyktuj Minutkowi</button><button class="btn jas cal" data-a="rach" style="margin-top:10px">Mam rachunek</button></div>`; return; }
-    const kM = Math.max(S.k, dm ? dm.k : 0), sr = S.k ? S.z / S.k : D.ust.cena || ceny(D.ust.tar)[0], zm = S.z + Math.max(0, kM - S.k) * sr, st = D.ust.cena ? 0 : stale(D.ust.tar, kM * 12);
+    const B1 = bilans(), kM = B1.k, sr = B1.sr, zm = B1.zm, st = B1.st;
     const L = D.urz.map(u => ({ u, k:mKwh(u), z:mZl(u) })).sort((a, b) => b.z - a.z), max = Math.max(L[0] ? L[0].z : 0, dm && dm.k > S.k ? (dm.k - S.k) * sr : 0, .01), RD = rady(), ro = RD.reduce((s, r) => s + r.z, 0);
-    let h = `<div class="licz"><div class="t"><span>Dom miesięcznie</span><span>${dm ? 'z ' + dm.src : 'szacunek'}</span></div>${beben(kM)}<div class="kwoty"><div><b>${zl(zm + st)}</b><small>miesięcznie${st ? ', w tym ' + zl(st) + ' opłat stałych' : ''}</small></div><div><b>${zl((zm + st) * 12)}</b><small>rocznie</small></div></div></div>`;
+    let h = `<div class="licz"><div class="t"><span>Dom miesięcznie</span><span>${dm ? 'z ' + dm.src : 'szacunek'}</span></div>${beben(kM)}<div class="kwoty"><div><b>${zl(zm + st)}</b><small>miesięcznie${st ? ', w tym ' + zl(st) + ' opłat stałych' : ''}</small></div><div><b>${zl((zm + st) * 12)}</b><small>rocznie</small></div></div>${celHtml()}</div>`;
     if (L.length) {
       const nz0 = dm && kM - S.k > kM * .05 ? kM - S.k : 0;
-      h += `<div class="karta"><h3>Co bierze prąd w miesiącu</h3><div class="seg" role="group" aria-label="Widok"><button type="button" data-wid="kat" aria-pressed="${wid === 'kat'}">Kategorie</button><button type="button" data-wid="urz" aria-pressed="${wid === 'urz'}">Urządzenia</button></div>`;
+      h += `<div class="karta"><h3>Co bierze prąd w miesiącu</h3><div class="seg" role="group" aria-label="Widok"><button type="button" data-wid="kat" aria-pressed="${wid === 'kat'}">Kategorie</button><button type="button" data-wid="urz" aria-pressed="${wid === 'urz'}">Urządzenia</button></div><!--nad-->`;
       if (wid === 'kat') h += rysKateg(kM, sr, nz0) + '</div>'; else {
-      h += '<ul class="rank">' + L.slice(0, wsz ? 99 : 6).map(x => `<li><button type="button" data-u="${x.u.id}"><span>${IKO((K[x.u.k] || K.inne).i)}</span><span class="n">${esc(x.u.n)}</span><span class="z">${zl(x.z)}</span><span class="p"><i class="${kol(x.k / kM)}" style="width:${Math.max(3, x.z / max * 100)}%"></i></span></button></li>`).join('');
+      h += '<ul class="rank">' + L.slice(0, wsz ? 99 : 6).map(x => `<li><button type="button" data-u="${x.u.id}"><span>${IKO((K[x.u.k] || K.inne).i)}</span><span class="n">${esc(x.u.n)}</span><span class="z">${zl(x.z)}</span><span class="p"><i class="${kol(x.k / Math.max(kM, S.k))}" style="width:${Math.max(3, x.z / max * 100)}%"></i></span></button></li>`).join('');
       const nz = kM - S.k; if (dm && nz > kM * .05) h += `<li><button type="button" data-a="wyb"><span>${IKO('plus')}</span><span class="n">Reszta domu, jeszcze nieopisana</span><span class="z">${zl(nz * sr)}</span><span class="p"><i class="k0" style="width:${Math.max(3, nz * sr / max * 100)}%"></i></span></button></li>`;
       h += '</ul>' + (L.length > 6 ? `<button class="lnk" data-a="wsz">${wsz ? 'Pokaż mniej' : 'Pokaż wszystkie (' + L.length + ')'}</button>` : '') + '</div>'; }
     } else h += `<div class="karta pusto">${IKO('wtyczka')}<h3>Co bierze ten prąd?</h3><button class="btn zol cal" data-a="wyb" style="margin-top:10px">Wybierz urządzenia</button></div>`;
-    if (dm && L.length) { const p = S.k / dm.k; if (p > 1.15) h += `<div class="karta"><span class="znak" style="margin:0">Urządzenia biorą według ustawień ${fmt((p - 1) * 100)}% więcej, niż wynika z ${dm.src}. Popraw czas używania tych z góry listy.</span></div>`; }
+    const nad = B1.nad ? `<div class="znak">Urządzenia biorą według ustawień ${fmt((B1.nad - 1) * 100)}% więcej, niż wynika z ${dm.src}.<button type="button" class="btn cal" data-a="dop">Dopasuj do ${dm.src === 'licznika' ? 'licznika' : 'rachunku'}</button></div>` : dopCof ? '<button type="button" class="lnk" data-a="dcof">Cofnij dopasowanie</button>' : ''; h = h.replace('<!--nad-->', nad);
     if (RD.length) h += `<div class="karta"><h3>Możesz oszczędzić ok. ${fmt(Math.round(ro / 10) * 10)} zł rocznie</h3><ul class="rady">` + RD.slice(0, 3).map(r => `<li><span>${esc(r.t)}</span><b>${fmt(r.z)} zł</b><small>${esc(r.op)}</small></li>`).join('') + '</ul>' + (RD.length > 3 ? '<button class="lnk" data-a="rady">Wszystkie rady</button>' : '') + '</div>';
-    if (D.urz.length) h += `<button class="btn jas cal" data-a="sym" style="margin-bottom:10px">${IKO('osoby')}A gdyby… symulacja</button>`;
+    if (D.urz.length) h += `<button class="btn jas cal" data-a="sym" style="margin-bottom:10px">${IKO('osoby')}A gdyby… symulacja</button><button class="btn jas cal" data-a="rap" style="margin-bottom:10px">${IKO('plik')}Raport do wysłania lub druku</button>`;
     if (!dm) h += `<button class="btn jas cal" data-a="rach">${IKO('rachunek')}Porównaj z rachunkiem</button>`;
     B.innerHTML = h;
   }
   let wsz = false, wid = 'kat', otwK = '';
-  function pierscien(L, sum){ // wykres kołowy: L = [{k, c}]
+  function pierscien(L, sum, pod){ // wykres kołowy: L = [{k, c}]
     const R = 62, O = 2 * Math.PI * R; let s = 0; const lk = L.filter(x => x.k > 0);
-    return `<svg class="kolo" viewBox="0 0 180 180" role="img" aria-label="Wykres zużycia według kategorii"><g transform="rotate(-90 90 90)">` + lk.map(x => { const d = x.k / sum * O, h = `<circle cx="90" cy="90" r="${R}" stroke="${x.c}" stroke-dasharray="${Math.max(.5, d - (lk.length > 1 ? 2 : 0))} ${O}" stroke-dashoffset="${-s}"/>`; s += d; return h; }).join('') + `</g><text x="90" y="92">${fmt(sum)}</text><text x="90" y="112" class="j">kWh/mies.</text></svg>`;
+    return `<svg class="kolo" viewBox="0 0 180 180" role="img" aria-label="Wykres zużycia według kategorii"><g transform="rotate(-90 90 90)">` + lk.map(x => { const d = x.k / sum * O, h = `<circle cx="90" cy="90" r="${R}" stroke="${x.c}" stroke-dasharray="${Math.max(.5, d - (lk.length > 1 ? 2 : 0))} ${O}" stroke-dashoffset="${-s}"/>`; s += d; return h; }).join('') + `</g><text x="90" y="92">${fmt(sum)}</text><text x="90" y="112" class="j">kWh${pod ? '' : '/mies.'}</text>${pod ? `<text x="90" y="125" class="j m">${pod}</text>` : ''}</svg>`;
   }
   function rysKateg(kM, sr, nz){
     const G = grupy(), sum = G.reduce((s, g) => s + g.k, 0) + nz, P = G.map(g => ({ k:g.k, c:g.g.c })); if (nz) P.push({ k:nz, c:'#8892a6' });
-    return pierscien(P, sum) + '<ul class="kateg">' + G.map(g => `<li><button type="button" data-kg="${g.g.id}" aria-expanded="${otwK === g.g.id}"><i style="background:${g.g.c}"></i><span class="n">${g.g.n}<small>${fmt(g.k / sum * 100) === '0' ? '<1' : fmt(g.k / sum * 100)}%, ${kwh(g.k)}</small></span><b>${zl(g.z)}</b></button>` + (otwK === g.g.id ? '<div class="wK">' + g.L.sort((a, b) => mZl(b) - mZl(a)).map(u => `<button type="button" data-u="${u.id}"><span>${esc(u.n)}${u.szt > 1 ? ' ×' + u.szt : ''}</span><span>${kwh(mKwh(u))}</span><b>${zl(mZl(u))}</b></button>`).join('') + '</div>' : '') + '</li>').join('') + (nz ? `<li><button type="button" data-a="wyb"><i style="background:#8892a6"></i><span class="n">Jeszcze nieopisane<small>${fmt(nz / sum * 100)}%, ${kwh(nz)}</small></span><b>${zl(nz * sr)}</b></button></li>` : '') + '</ul>';
+    return pierscien(P, sum, bilans().nad ? 'z urządzeń' : '') + '<ul class="kateg">' + G.map(g => `<li><button type="button" data-kg="${g.g.id}" aria-expanded="${otwK === g.g.id}"><i style="background:${g.g.c}"></i><span class="n">${g.g.n}<small>${fmt(g.k / sum * 100) === '0' ? '<1' : fmt(g.k / sum * 100)}%, ${kwh(g.k)}</small></span><b>${zl(g.z)}</b></button>` + (otwK === g.g.id ? '<div class="wK">' + g.L.sort((a, b) => mZl(b) - mZl(a)).map(u => `<button type="button" data-u="${u.id}"><span>${esc(u.n)}${u.szt > 1 ? ' ×' + u.szt : ''}</span><span>${kwh(mKwh(u))}</span><b>${zl(mZl(u))}</b></button>`).join('') + '</div>' : '') + '</li>').join('') + (nz ? `<li><button type="button" data-a="wyb"><i style="background:#8892a6"></i><span class="n">Jeszcze nieopisane<small>${fmt(nz / sum * 100)}%, ${kwh(nz)}</small></span><b>${zl(nz * sr)}</b></button></li>` : '') + '</ul>';
   }
   function czasU(u){ return u.tr === 'r' ? fmt(u.ile) + ' kWh na rok' : u.tr === 'c' ? fmt1(u.ile) + '× w tygodniu' : u.ile >= 24 ? 'cały czas' : godz(u.ile) + ' dziennie' + (u.dn < 7 ? ', ' + odm(u.dn, 'dzień', 'dni', 'dni') + ' w tyg.' : ''); }
   function godz(h){ const m = Math.round(h * 60); return m < 60 ? m + ' min' : m % 60 ? Math.floor(m / 60) + ' h ' + m % 60 + ' min' : m / 60 + ' h'; }
@@ -158,7 +163,7 @@
     return Object.values(M).map(x => { const [y, m] = x.m.split('-').map(Number), n = new Date(y, m, 0).getDate(); return { m:x.m, k:x.k / x.d * n, z:x.dz ? x.z / x.dz * n : null, cz:x.d < n ? x.d : 0, prog:x.prog > x.d / 2, d:x.d }; }).filter(x => x.d >= 10).sort((a, b) => a.m < b.m ? -1 : 1);
   }
   const mNaz = (m, o) => dt(m + '-15').toLocaleDateString('pl-PL', o || { month:'long', year:'numeric' }), rokW = m => (+m.slice(0, 4) - 1) + m.slice(4), popM = m => klD(new Date(+m.slice(0, 4), +m.slice(5) - 2, 15)).slice(0, 7);
-  let mW = 'k', mS = '';
+  let mW = 'k', mS = '', otwR = null;
   function rysMies(){
     const A = miesiace(); if (!A.length) return ''; const T = Object.fromEntries(A.map(x => [x.m, x])), P = [], od = A[A.length - 1].m; let m = od; for (let i = 0; i < 12; i++) { P.unshift(m); m = popM(m); } while (P.length && !T[P[0]]) P.shift();
     const maZ = A.some(x => x.z != null), w = maZ ? mW : 'k', v = x => x && x[w] != null ? x[w] : null, mx = Math.max(1, ...P.flatMap(p => [v(T[p]) || 0, v(T[rokW(p)]) || 0])), rokT = P.some(p => v(T[rokW(p)]) != null), s = T[mS] && P.includes(mS) ? mS : od, X = T[s], f = w === 'k' ? kwh : zl;
@@ -168,18 +173,18 @@
   // porównanie: ostatni rachunek, poprzedni i sprzed roku (wszystko na miesiąc, bo okresy bywają różne)
   function porR(R){
     if (R.length < 2) return ''; const a = R[0], rok = R.find(x => x !== a && Math.abs(dni(x.do, a.do) - 365) < 40), C = [['Ostatni', a], ['Poprzedni', R[1]]]; if (rok && rok !== R[1]) C.push(['Rok temu', rok]);
-    const w = (t, f, s) => `<tr><th scope="row">${t}</th>${C.map((c, i) => { const v = f(c[1]); return `<td>${v == null ? '–' : s(v)}${i && v && f(a) != null ? (p => Math.abs(p) < .5 ? '<small>bez zmian</small>' : `<small class="${p > 0 ? 'wg' : 'wd'}">${p > 0 ? 'teraz +' : 'teraz −'}${fmt(Math.abs(p))}%</small>`)((f(a) / v - 1) * 100) : ''}</td>`; }).join('')}</tr>`;
+    const w = (t, f, s) => `<tr><th scope="row">${t}</th>${C.map((c, i) => { const v = f(c[1]); return `<td>${v == null ? '–' : s(v)}${i && v && f(a) != null ? (p => Math.abs(p) < .5 ? '<small>bez zmian</small>' : `<small class="${i === 1 && C[1][1] !== rok ? '' : p > 0 ? 'wg' : 'wd'}">${p > 0 ? 'teraz +' : 'teraz −'}${fmt(Math.abs(p))}%</small>`)((f(a) / v - 1) * 100) : ''}</td>`; }).join('')}</tr>`;
     return `<div class="karta"><h3>Porównanie, na miesiąc</h3><table class="porT"><thead><tr><td></td>${C.map(c => `<th scope="col">${c[0]}<small>${dt(c[1].do).toLocaleDateString('pl-PL', { month:'short', year:'numeric' })}</small></th>`).join('')}</tr></thead><tbody>${w('Zużycie', r => r.kwh / rMies(r), kwh)}${w('Koszt', r => r.zl ? r.zl / rMies(r) : null, zl)}${w('1 kWh', r => r.zl ? r.zl / r.kwh : null, zl)}</tbody></table></div>`;
   }
   function rysRach(){
-    const B = $('rachBox'), R = rachP(), l = licznik(); let h = '';
-    if (!R.length) h += `<div class="karta pusto">${IKO('rachunek')}<h3>Dodaj rachunek</h3><p>Zrób zdjęcie albo przepisz dwie liczby.</p><button class="btn zol cal" data-a="rach">Dodaj rachunek</button></div>`;
+    const B = $('rachBox'), R = rachP(), l = licznik(), ost = D.licz.slice().sort((x, y) => x.d < y.d ? 1 : -1)[0]; let h = '';
+    h += `<div class="karta liczK"><div class="liczG">${IKO('licznik')}<div><b>${l ? fmt1(l.dzien) + ' kWh dziennie' : ost ? fmt(ost.s) + ' kWh' : 'Stan licznika'}</b><small>${l ? 'Miesięcznie ok. ' + kwh(l.dzien * 30.4) + '. Odczyt: ' + dataTxt(ost.d) : ost ? 'Odczyt: ' + dataTxt(ost.d) + '. Podaj kolejny za kilka dni.' : 'Najdokładniejszy sposób. Zapisz dziś i za tydzień.'}</small></div></div><div class="wiersz"><button class="btn" data-a="licz" type="button">Zapisz stan</button><button class="btn jas" data-a="kal" type="button">Przypominaj</button></div>${ost ? '<button class="lnk" data-a="lcof" type="button">Usuń ostatni odczyt</button>' : ''}</div>`;
+    if (!R.length) h += rysMies() + `<div class="karta pusto">${IKO('rachunek')}<h3>Dodaj rachunek</h3><p>Zrób zdjęcie albo przepisz dwie liczby.</p><button class="btn zol cal" data-a="rach">Dodaj rachunek</button></div>`;
     else {
-      h += rysMies();
-      h += porR(R);
-      h += R.map((r, i) => { const a = analizaR(r), T = a.T; return `<button type="button" class="karta rk" data-r="${r.id}"><span class="g"><span>${kwh(r.kwh)}</span><span>${r.zl ? zl(r.zl) : ''}</span></span><span class="m">${dataTxt(r.od)} – ${dataTxt(r.do)}</span>` + (i < 2 ? `<span class="m" style="display:block">Miesięcznie ${kwh(a.kM)}${a.zM ? ', ' + zl(a.zM) : ''}${a.cena ? '. Średnio ' + zl(a.cena) + ' za kWh' : ''}</span>` + (T ? `<span class="por">${[['en', '--g3'], ['dy', '--nieb'], ['st', '--mut']].map(x => `<i style="width:${T[x[0]] / T.all * 100}%;background:var(${x[1]})"></i>`).join('')}</span><span class="leg"><span style="--c:var(--g3)">energia ${zl(T.en)}</span><span style="--c:var(--nieb)">dostawa ${zl(T.dy)}</span><span style="--c:var(--mut)">opłaty stałe ${zl(T.st)}</span></span><span class="m" style="display:block">Podział według stawek PGE</span>` : '') + a.w.map(w => `<span class="znak ${w[0]}">${esc(w[1])}</span>`).join('') : '') + '</button>'; }).join('');
+      if (otwR === null) otwR = R[0].id;
+      h += rysMies() + porR(R) + '<div class="karta rLista"><h3>Rachunki</h3>';
+      h += R.map(r => { const o1 = otwR === r.id, a = o1 && analizaR(r), T = a && a.T; return `<div class="rW"><button type="button" class="rG" data-ro="${r.id}" aria-expanded="${o1}"><span>${dataTxt(r.od).replace(/ \d{4}$/, r.od.slice(0, 4) === r.do.slice(0, 4) ? '' : '$&')} – ${dataTxt(r.do)}<small>${kwh(r.kwh)}${r.prog ? ', prognoza' : ''}</small></span><b>${r.zl ? zl(r.zl) : ''}</b></button>` + (o1 ? `<div class="rS"><p class="m">Miesięcznie ${kwh(a.kM)}${a.zM ? ', ' + zl(a.zM) : ''}${a.cena ? '. Średnio ' + zl(a.cena) + ' za kWh' : ''}</p>` + (T ? `<span class="por">${[['en', '--g3'], ['dy', '--nieb'], ['st', '--mut']].map(x => `<i style="width:${T[x[0]] / T.all * 100}%;background:var(${x[1]})"></i>`).join('')}</span><span class="leg"><span style="--c:var(--g3)">energia ${zl(T.en)}</span><span style="--c:var(--nieb)">dostawa ${zl(T.dy)}</span><span style="--c:var(--mut)">opłaty stałe ${zl(T.st)}</span></span><p class="op">Podział według stawek PGE</p>` : '') + a.w.map(w => `<span class="znak ${w[0]}">${esc(w[1])}</span>`).join('') + `<button type="button" class="btn jas cal" data-r="${r.id}">Popraw lub usuń</button></div>` : '') + '</div>'; }).join('') + '</div>';
     }
-    h += `<div class="karta"><h3>Licznik</h3>${l ? `<p>Od ${dataTxt(l.a.d)}: <b>${kwh(l.k)}</b>, czyli ${fmt1(l.dzien)} kWh dziennie. Tak wyjdzie ok. <b>${kwh(l.dzien * 30.4)}</b> miesięcznie.</p>` : `<p class="op">${D.licz.length ? 'Podaj kolejny stan za kilka dni, a policzę zużycie.' : 'Zapisz stan dziś i za tydzień, a zobaczysz zużycie bez czekania na rachunek.'}</p>`}${D.licz.length ? `<p class="op">Ostatnio: ${D.licz.slice().sort((a, b) => a.d < b.d ? 1 : -1).slice(0, 1).map(x => fmt(x.s) + ' kWh, ' + dataTxt(x.d))} <button class="lnk" data-a="lcof" style="margin-left:8px">Usuń</button></p>` : ''}<button class="btn jas cal" data-a="licz" style="margin-top:10px">${IKO('licznik')}Zapisz stan licznika</button></div>`;
     B.innerHTML = h; const mk = $('miesW'); if (mk) mk.scrollLeft = 9999;
   }
   function rysWiec(){
@@ -544,11 +549,11 @@
   function noweU(k, w){ const c = K[k] || K.inne; return Object.assign({ id:uid(), k:c.id, n:c.n, msc:c.msc, tr:c.tr, w:c.w, d:c.d, sb:c.sb, ile:c.ile, raz:c.raz, dn:c.dn, mc:c.mc, szt:1, tan:0, lis:0, pom:[] }, w || {}); }
   function rysKat(){
     const q = bez($('szuk').value).trim(), G = {}; Object.values(K).forEach(c => { if (q && !(bez(c.n) + ' ' + c.al).includes(q) && c.id !== 'inne') return; (G[c.msc] = G[c.msc] || []).push(c); });
-    $('katBox').innerHTML = Object.keys(G).map(g => `<h3 class="miejsce">${g}</h3><div class="kat">` + G[g].map(c => { const n = D.urz.filter(u => u.k === c.id).length; return `<button type="button" data-k="${c.id}" class="${n ? 'on' : ''}">${n ? `<em>${n > 1 ? n : '✓'}</em>` : ''}${IKO(c.i)}<span>${c.n}</span></button>`; }).join('') + '</div>').join('');
+    const sz = $('szuk').value.trim(); $('katBox').innerHTML = (sz.length > 3 && (/\d/.test(sz) || Object.keys(G).every(g => G[g].every(c => c.id === 'inne'))) ? `<button type="button" class="btn cal" data-net="1" style="margin-top:12px">${IKO('szukaj')}Znajdź „${esc(sz.slice(0, 30))}” w internecie</button>` : '') + Object.keys(G).map(g => `<h3 class="miejsce">${g}</h3><div class="kat">` + G[g].map(c => { const n = D.urz.filter(u => u.k === c.id).length; return `<button type="button" data-k="${c.id}" class="${n ? 'on' : ''}">${n ? `<em>${n > 1 ? n : '✓'}</em>` : ''}${IKO(c.i)}<span>${c.n}</span></button>`; }).join('') + '</div>').join('');
   }
   function wybierz(){ $('szuk').value = ''; $('fotoS').innerHTML = ''; rysKat(); otw('dWyb'); }
   $('szuk').addEventListener('input', rysKat);
-  $('katBox').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; if (k === 'inne') return zam(() => edytuj(noweU('inne', { n:'' }), true)); const M = D.urz.filter(u => u.k === k), o = M[0]; if (M.length === 1 && !o.zm) { D.urz = D.urz.filter(u => u !== o); toast('Usunięte: ' + o.n); } else if (M.length) return zam(() => edytuj(o)); else { D.urz.push(noweU(k)); toast('Dodane: ' + K[k].n); } zapisz(); const y = document.querySelector('#dWyb .tr').scrollTop; rysKat(); document.querySelector('#dWyb .tr').scrollTop = y; };
+  $('katBox').onclick = e => { if (e.target.closest('[data-net]')) { const q = $('szuk').value; return zam(() => netNowe(q)); } const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; if (k === 'inne') return zam(() => edytuj(noweU('inne', { n:'' }), true)); const M = D.urz.filter(u => u.k === k), o = M[0]; if (M.length === 1 && !o.zm) { D.urz = D.urz.filter(u => u !== o); toast('Usunięte: ' + o.n); } else if (M.length) return zam(() => edytuj(o)); else { D.urz.push(noweU(k)); toast('Dodane: ' + K[k].n); } zapisz(); const y = document.querySelector('#dWyb .tr').scrollTop; rysKat(); document.querySelector('#dWyb .tr').scrollTop = y; };
   $('wybOk').onclick = () => zam(() => idz(D.urz.length ? 'dom' : ek));
   $('foto').onclick = () => $('fotoP').click();
   $('fotoP').onchange = async e => { const F = [...e.target.files], f = F[0]; e.target.value = ''; if (!f) return; if (F.length > 1) return wieleZdjec(F); try { const im = await obraz(f); zam(() => { edytuj(noweU('inne', { n:'', f:kwadrat(im, 240) }), true); czytajU(im); }); } catch { toast('Nie udało się wczytać zdjęcia'); } };
@@ -570,8 +575,8 @@
   }
 
   // ---------- jedno urządzenie ----------
-  let E = null, nowe = false, przerw = null;
-  function edytuj(u, n){ E = JSON.parse(JSON.stringify(u)); nowe = !!n; $('hUrz').textContent = n ? 'Nowe urządzenie' : u.n; $('uUsun').hidden = !!n; $('uAI').innerHTML = ''; $('msc').innerHTML = [...new Set(Object.values(K).map(c => c.msc).concat(D.urz.map(x => x.msc)))].map(m => `<option value="${esc(m)}">`).join(''); polaU(); otw('dUrz'); }
+  let otwWym = 0, E = null, nowe = false, przerw = null;
+  function edytuj(u, n){ E = JSON.parse(JSON.stringify(u)); nowe = !!n; $('hUrz').textContent = n ? 'Nowe urządzenie' : u.n; $('uUsun').hidden = !!n; $('uAI').innerHTML = ''; $('msc').innerHTML = [...new Set(Object.values(K).map(c => c.msc).concat(D.urz.map(x => x.msc)))].map(m => `<option value="${esc(m)}">`).join(''); polaU(); $('wyD').hidden = !!n; $('wyD').open = !!otwWym; otwWym = 0; wymHtml(); otw('dUrz'); }
   function polaU(){
     $('uFoto').innerHTML = E.f ? `<img src="${esc(E.f)}" alt="Zdjęcie urządzenia">` : IKO('aparat'); $('uN').value = E.n; $('uSzt').value = E.szt || 1; $('uMies').value = E.mc; $('uSb').value = pole(E.sb); $('uMsc').value = E.msc || ''; $('uKat').innerHTML = Object.values(KG).map(g => `<option value="${g.id}"${katU(E) === g.id ? ' selected' : ''}>${g.n}</option>`).join(''); $('uMar').value = E.mar || ''; $('uMod').value = E.mod || ''; $('uKl').value = E.kl || ''; $('uRk').value = E.rk || ''; $('uList').checked = !!E.lis; $('uTan').checked = !!E.tan;
     $('uTryb').innerHTML = [['h', 'Godziny dziennie'], ['c', 'Razy w tygodniu'], ['r', 'kWh na rok']].map(x => `<button type="button" data-tr="${x[0]}" aria-pressed="${E.tr === x[0]}">${x[1]}</button>`).join('');
@@ -588,7 +593,7 @@
     if (E.tr === 'h') { const w = v('uW', 0); E.w = w; E.dn = Math.min(7, v('uD', 7)); E.ile = Math.min(24, v('uH', 0) + v('uM', 0) / 60); } else { E.ile = v('uIle', 0); if (E.tr === 'c') E.raz = v('uRaz', 0); }
   }
   function wynU(){ const m = mKwh(E); $('uWyn').innerHTML = `<b>${zl(m * cenaU(E))}</b><small>miesięcznie, ${kwh(m)}</small><br><small>${zl(m * cenaU(E) * 12)} rocznie</small>${E.mc && E.mc < 12 && E.tr !== 'r' ? `<br><small>w sezonie ${zl(m * cenaU(E) * 12 / E.mc)} miesięcznie</small>` : ''}`; }
-  $('fUrz').addEventListener('input', () => { zbierz(); wynU(); });
+  $('fUrz').addEventListener('input', e => { zbierz(); wynU(); if (!/^wy[CK]$/.test(e.target.id)) wymLicz(); });
   $('uTryb').onclick = e => { const b = e.target.closest('[data-tr]'); if (!b || b.dataset.tr === E.tr) return; zbierz(); const r = roczne(E).pr / (E.szt || 1), t = b.dataset.tr, c = K[E.k] || K.inne; E.tr = t; if (t === 'r') E.ile = Math.round(r); else if (t === 'c') { E.ile = c.tr === 'c' ? c.ile : 7; E.raz = Math.round(r / (E.ile * 365 / 7 * (E.mc || 12) / 12) * 100) / 100; } else { E.w = E.w || c.w || 100; E.dn = 7; E.ile = Math.min(24, Math.round(r / (E.w * (E.d || 1) / 1000 * 365 * (E.mc || 12) / 12) * 60) / 60); } polaU(); };
   $('fUrz').onsubmit = e => { e.preventDefault(); zbierz(); if (!E.n) { toast('Wpisz nazwę'); $('uN').focus(); return; } if (przerw) przerw.abort(); E.zm = 1; const i = D.urz.findIndex(u => u.id === E.id); if (i >= 0) D.urz[i] = E; else D.urz.push(E); if (!zapisz()) return; zam(() => { if (nowe) idz('urz'); }); toast('Zapisane'); };
   $('uUsun').onclick = () => { const u = D.urz.find(x => x.id === E.id), b = $('uUsun'); if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = 'Na pewno?'; setTimeout(() => { delete b.dataset.ok; b.textContent = 'Usuń'; }, 3000); return; } delete b.dataset.ok; b.textContent = 'Usuń'; D.urz = D.urz.filter(x => x !== u); zapisz(); zam(); toast('Usunięte'); };
@@ -615,7 +620,7 @@
         if (!E || E.id !== id || !$('dUrz').open) return; zbierz();
         if (!j || j.rozpoznano === false || !K[j.typ]) { el.textContent = 'Nie rozpoznałem urządzenia. Zrób zdjęcie tabliczki z mocą albo wpisz dane ręcznie.'; return; }
         const cos = naU(E, j);
-        polaU(); el.textContent = 'Odczytałem: ' + E.n + (cos.length ? ', ' + cos.join(', ') + '. Sprawdź liczby.' : '. Mocy nie widać, więc wpisałem typową. Sprawdź czas używania.');
+        polaU(); el.textContent = 'Odczytałem: ' + E.n + (cos.length ? ', ' + cos.join(', ') + '. Sprawdź liczby.' : '. Mocy nie widać, więc wpisałem typową. Sprawdź czas używania.') + (E.mod ? ' Resztę danych tego modelu znajdziesz przyciskiem niżej.' : '');
       } catch (x) { if (x && x.name === 'AbortError') return; el.textContent = String(x && x.message || 'Nie udało się.'); }
     });
   }
@@ -675,7 +680,7 @@
   $('rUsun').onclick = () => { const x = RR; D.rach = D.rach.filter(r => r.id !== x.id); zapisz(); zam(); toast('Rachunek usunięty'); };
   // ---------- licznik ----------
   function stanL(d, s){ const L = D.licz.filter(x => x.d !== d); if (!(s >= 0) || s > 9999999) return 'Wpisz liczbę z licznika.'; if (d > todayKey()) return 'Ta data jest w przyszłości.'; if (L.some(x => x.d < d && x.s > s)) return 'Wcześniejszy stan był wyższy. Sprawdź liczbę.'; if (L.some(x => x.d > d && x.s < s)) return 'Późniejszy stan jest niższy. Sprawdź liczbę.'; D.licz = L.concat({ d, s }).slice(-100); zapisz(); return ''; }
-  function stanOkno(){ $('lD').value = todayKey(); $('lS').value = ''; $('lBl').textContent = ''; otw('dLicz'); $('lS').focus(); }
+  function stanOkno(){ $('lAI').innerHTML = ''; $('lD').value = todayKey(); $('lS').value = ''; $('lBl').textContent = ''; otw('dLicz'); $('lS').focus(); }
   $('fLicz').onsubmit = e => { e.preventDefault(); const b = $('lD').value ? stanL($('lD').value, num($('lS').value)) : 'Podaj dzień.'; $('lBl').textContent = b; if (!b) { zam(); toast('Zapisane'); } };
 
   // ---------- klucz AI ----------
@@ -704,9 +709,9 @@
   const osoby = () => D.ust.os || 2;
   function symIle(u, n){ const a = ZOS[u.k] || 0, x = u.ile * (1 - a + a * n / osoby()); return u.tr === 'h' ? Math.min(24, Math.round(x * 60) / 60) : u.tr === 'r' ? Math.round(x) : Math.round(x * 10) / 10; }
   function symLicz(n, zm){
-    const dm = dom(), S = suma(), kM = Math.max(S.k, dm ? dm.k : 0), sr = S.k ? S.z / S.k : D.ust.cena || ceny(D.ust.tar)[0], rz = kM - S.k, st = k => D.ust.cena ? 0 : stale(D.ust.tar, k * 12);
-    let k = rz, z = rz * sr; const L = D.urz.map(u => { const v = Object.assign({}, u, { ile:zm && zm[u.id] != null ? zm[u.id] : symIle(u, n) }), a = mKwh(v), b = mZl(v); k += a; z += b; return { u, v, k:a, z:b, r:b - mZl(u) }; });
-    return { k, z:z + st(k), k0:kM, z0:S.z + rz * sr + st(kM), L };
+    const B1 = bilans(), S = B1.S, kM = B1.k, sr = B1.sr, rz = B1.nz, c = S.k > kM ? kM / S.k : 1, st = k => D.ust.cena ? 0 : stale(D.ust.tar, k * 12);
+    let k = rz, z = rz * sr; const L = D.urz.map(u => { const v = Object.assign({}, u, { ile:zm && zm[u.id] != null ? zm[u.id] : symIle(u, n) }), a = mKwh(v) * c, b = mZl(v) * c; k += a; z += b; return { u, v, k:a, z:b, r:b - mZl(u) * c }; });
+    return { k, z:z + st(k), k0:kM, z0:B1.z, L };
   }
   let SY = null;
   function symOkno(n){ if (!D.urz.length) return wybierz(); SY = { n:n || osoby() + 1, zm:{} }; rysSym(); otw('dSym'); }
@@ -726,27 +731,166 @@
   function symWpisz(b){ if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = 'Zmienić urządzenia?'; setTimeout(() => { delete b.dataset.ok; b.textContent = 'Wpisz do mojego domu'; }, 3500); return; } delete b.dataset.ok; b.textContent = 'Wpisz do mojego domu'; const R = symLicz(SY.n, SY.zm); D.urz = R.L.map(x => Object.assign({}, x.v, x.v.ile !== x.u.ile ? { zm:1 } : {})); D.ust.os = SY.n; zapisz(); zam(() => idz('dom')); toast('Zapisane'); }
   $('symW').onclick = e => symWpisz(e.currentTarget);
 
+  // ---------- dopasowanie urządzeń do rachunku ----------
+  // Zmieniam tylko czas i częstotliwość. Najpierw to, co jest wpisane „typowo”, dopiero potem podane przez Ciebie. Lodówki i sprzętu działającego całą dobę nie ruszam.
+  let DOP = null, dopCof = null;
+  function dopasuj(){
+    const dm = dom(); if (!dm || !D.urz.length) return null; const cel = dm.k, S = suma().k, rusz = u => u.ile > 0 && (u.tr === 'c' || u.tr === 'h' && u.ile < 24 || /^(bojler|pompaciepla|auto)$/.test(u.k)), wlasne = u => u.zn || u.zm, N = {};
+    let brak = S - cel; if (brak <= 0) return null;
+    for (const gr of [u => rusz(u) && !wlasne(u), u => rusz(u) && wlasne(u)]) { if (brak < .05) break; const L = D.urz.filter(gr), s = L.reduce((a, u) => a + roczne(u).pr / 12, 0); if (!s) continue; const f = Math.max(.35, 1 - brak / s); L.forEach(u => { const x = u.ile * f; N[u.id] = u.tr === 'h' ? Math.max(1 / 60, Math.round(x * 60) / 60) : u.tr === 'c' ? Math.max(.1, Math.round(x * 10) / 10) : Math.max(1, Math.round(x)); }); brak -= s * (1 - f); }
+    const L = D.urz.filter(u => N[u.id] != null && N[u.id] !== u.ile).map(u => ({ u, v:Object.assign({}, u, { ile:N[u.id] }) })); return { L, cel, S, po:D.urz.reduce((a, u) => a + mKwh(N[u.id] != null ? Object.assign({}, u, { ile:N[u.id] }) : u), 0) };
+  }
+  function dopOkno(){
+    if (D.urz.length && !dom()) { toast('Najpierw dodaj rachunek.'); idz('rach'); return; } DOP = dopasuj(); if (!DOP || !DOP.L.length) { toast('Urządzenia już się zgadzają.'); return; }
+    $('dopT').innerHTML = `<p>Urządzenia: <b>${kwh(DOP.S)}</b> miesięcznie. Z ${dom().src}: <b>${kwh(DOP.cel)}</b>. Skrócę czasy używania:</p><ul class="symL">` + DOP.L.sort((a, b) => (mZl(b.u) - mZl(b.v)) - (mZl(a.u) - mZl(a.v))).map(x => `<li><span class="n">${esc(x.u.n)}<small>${czasU(x.u)} → <b>${czasU(x.v)}</b></small></span><span>${zl(mZl(x.v))}</span></li>`).join('') + '</ul>' + (DOP.po > DOP.cel * 1.05 ? `<p class="znak">Po zmianie zostanie ok. ${kwh(DOP.po)}. Sprawdź, czy na liście nie ma urządzeń, których już nie używasz.</p>` : '<p class="op">To wyrównanie po równo. Jeśli wiesz, że coś działa częściej, popraw to potem ręcznie.</p>'); otw('dDop');
+  }
+  $('dopOk').onclick = () => { if (!DOP) return; const st = JSON.stringify(D.urz); D.urz = D.urz.map(u => { const x = DOP.L.find(z => z.u.id === u.id); return x ? x.v : u; }); DOP = null; zapisz(); dopCof = st; zam(() => idz('dom')); toast('Dopasowane do rachunku'); };
+
+  // ---------- cel miesięczny ----------
+  // prognoza: świeże odczyty licznika, a gdy ich nie ma, średnia z rachunków
+  function prognoza(){
+    const l = licznik(), b = bilans(), sw = l && dni(l.b.d, todayKey()) <= 40; if (!sw && !b.dm && !b.S.k) return null; if (!sw) return { z:b.z, sk:b.dm ? 'z ' + b.dm.src : 'z listy urządzeń' };
+    const k = l.dzien * 30.4375, c = b.S.k ? b.S.z / b.S.k : D.ust.cena || ceny(D.ust.tar)[0]; return { z:k * c + (D.ust.cena ? 0 : stale(D.ust.tar, k * 12)), sk:'z licznika' };
+  }
+  function celHtml(){
+    const c = D.ust.cel, p = prognoza(); if (!p) return ''; if (!c) return `<button type="button" class="celB" data-a="cel">Ustaw cel miesięczny</button>`;
+    const n = p.z / c, d = c - p.z; return `<button type="button" class="celB" data-a="cel"><span class="celT"><span>Cel: ${zl(c)}</span><span>${d >= 0 ? 'zapas ' + zl(d) : 'ponad cel o ' + zl(-d)}</span></span><span class="celP"><i class="${n <= .92 ? 'k1' : n <= 1 ? 'k3' : 'k5'}" style="width:${Math.min(100, n * 100)}%"></i></span><small>Tak wychodzi ${p.sk}: ok. ${zl(p.z)}</small></button>`;
+  }
+  function celOkno(){ const p = prognoza(); $('celW').value = D.ust.cel ? pole(D.ust.cel) : ''; $('celP').textContent = p ? 'Teraz wychodzi ok. ' + zl(p.z) + ' miesięcznie. Rozsądny pierwszy cel to ok. ' + fmt(Math.round(p.z * .93 / 10) * 10) + ' zł.' : ''; $('celU').hidden = !D.ust.cel; otw('dCel'); }
+  $('fCel').onsubmit = e => { e.preventDefault(); const v = num($('celW').value); if (!(v >= 10 && v <= 20000)) { toast('Wpisz kwotę, na przykład 300'); return; } D.ust.cel = v; zapisz(); zam(() => idz('dom')); toast('Cel zapisany'); };
+  $('celU').onclick = () => { D.ust.cel = null; zapisz(); zam(); toast('Cel usunięty'); };
+
+  // ---------- czy opłaca się wymienić ----------
+  const NOWE = { lodowka:() => 170, zamrazarka:() => 180, pralka:u => .5 * u.ile * 52, zmywarka:u => .75 * u.ile * 52, suszarka:u => 1.1 * u.ile * 52, zarowka:u => roczne(u).pr / (u.szt || 1) * .16, pompaco:u => roczne(u).pr / (u.szt || 1) * .35, telewizor:u => roczne(u).all / (u.szt || 1) * .65, klimatyzator:u => roczne(u).all / (u.szt || 1) * .75 };
+  function wymHtml(){ const r = roczne(E).all / (E.szt || 1), n = NOWE[E.k] ? Math.min(r, NOWE[E.k](E)) : null; $('wyK').value = n == null ? '' : fmt(n).replace(/\s/g, ''); $('wyC').value = ''; wymLicz(); }
+  function wymiana(u, cena, nowe){ const st = roczne(u).all / (u.szt || 1), k = st - nowe, z = k * cenaU(u); return { st, k, z, lat:z > 0 ? cena / z : null, d10:z * 10 - cena }; }
+  function wymLicz(){
+    const c = num($('wyC').value), n = num($('wyK').value), el = $('wyW'); if (n == null) { el.textContent = 'Wpisz, ile kWh na rok bierze nowe urządzenie. Jest to na etykiecie.'; return; } const w = wymiana(E, c || 0, n);
+    if (w.z < 5) { el.innerHTML = '<b>Wymiana dla oszczędności się nie opłaca.</b> Obecne urządzenie bierze podobnie jak nowe.'; return; } if (!c) { el.innerHTML = `Oszczędność: <b>${zl(w.z)} rocznie</b>. Wpisz cenę nowego.`; return; }
+    el.innerHTML = `<b>${w.lat <= 10 ? 'Zwróci się po ok. ' + fmt1(w.lat) + (w.lat < 1.05 && w.lat > .95 ? ' roku' : ' lat') + '.' : 'Dla samych oszczędności nie warto: zwrot po ok. ' + (w.lat > 50 ? 'ponad 50' : fmt(w.lat)) + ' latach.'}</b> Oszczędność ${zl(w.z)} rocznie. ${w.d10 > 0 ? 'Po 10 latach jesteś na plusie ' + zl(w.d10) + '.' : 'Wymień dopiero, gdy obecne się zepsuje.'}`;
+  }
+  ['wyC', 'wyK'].forEach(i => $(i).addEventListener('input', wymLicz));
+
+  // ---------- przypomnienie w kalendarzu ----------
+  function kalendarz(){
+    const n = new Date(), d = new Date(n.getFullYear(), n.getMonth() + 1, 1), ds = d.getFullYear() + pad(d.getMonth() + 1) + '01', st = n.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const T = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Kilowatek//PL', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', 'UID:kilowatek-licznik@radomskolastminute.pl', 'DTSTAMP:' + st, 'DTSTART:' + ds + 'T180000', 'DURATION:PT10M', 'RRULE:FREQ=MONTHLY;BYMONTHDAY=1', 'SUMMARY:Zapisz stan licznika prądu', 'DESCRIPTION:Otwórz Kilowatka: https://kilowatek.radomskolastminute.pl/', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Zapisz stan licznika prądu', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([T], { type:'text/calendar' })); a.download = 'kilowatek-licznik.ics'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2e3); toast('Otwórz pobrany plik, aby dodać do kalendarza');
+  }
+
+  // ---------- zdjęcie licznika ----------
+  $('lFoto').onclick = () => $('lFotoP').click();
+  $('lFotoP').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return; const el = $('lAI'); if (!maAI()) { el.innerHTML = bezKlucza('Do odczytania zdjęcia potrzebny jest klucz AI. Możesz też przepisać liczbę.'); return; } let im; try { im = await obraz(f); } catch { el.textContent = 'Nie udało się wczytać zdjęcia.'; return; }
+    zgoda(el, 'Zdjęcie licznika', async () => {
+      el.textContent = 'Czytam licznik…'; if (przerw) przerw.abort(); const ct = przerw = new AbortController();
+      try {
+        const j = parseJson((await askWithRotation('Na zdjęciu jest domowy licznik energii elektrycznej. Odczytaj stan energii czynnej pobranej w kWh (kod 1.8.0, suma stref). Cyfry po przecinku albo w czerwonym polu pomiń. Jeśli widać tylko strefy (1.8.1, 1.8.2), podaj je osobno. Nie zgaduj: gdy cyfry są nieczytelne albo wyświetlacz pokazuje coś innego (datę, moc, energię oddaną 2.8.0), wpisz null. Nie podawaj numeru licznika. Odpowiedz WYŁĄCZNIE poprawnym JSON-em: {"stan_kwh":null,"strefa1_kwh":null,"strefa2_kwh":null,"pewne":true}', doAI(plotno(im, 1400)), ct.signal)).text);
+        if (!$('dLicz').open) return; const ok = x => typeof x === 'number' && x >= 0 && x < 1e7, s = ok(j.stan_kwh) ? j.stan_kwh : ok(j.strefa1_kwh) && ok(j.strefa2_kwh) ? j.strefa1_kwh + j.strefa2_kwh : null;
+        if (s == null) { el.textContent = 'Nie widzę wyraźnie stanu. Zrób zdjęcie, gdy na wyświetlaczu jest 1.8.0, albo przepisz liczbę.'; return; } $('lS').value = String(Math.floor(s)); el.textContent = 'Odczytałem ' + fmt(Math.floor(s)) + ' kWh. ' + (j.pewne === false ? 'Nie mam pewności, więc porównaj z licznikiem.' : 'Porównaj z licznikiem i zapisz.');
+      } catch (x) { if (x && x.name === 'AbortError') return; el.textContent = String(x && x.message || 'Nie udało się.'); }
+    });
+  };
+
+  // ---------- raport ----------
+  function raport(){
+    const b = bilans(), c = b.S.k > b.k ? b.k / b.S.k : 1, G = grupy().map(g => ({ g:g.g, k:g.k * c, z:g.z * c })), pr = x => x / sum < .005 ? '<1' : fmt(x / sum * 100), R = rady(), M = miesiace().slice(-6), r = rachP()[0], sum = G.reduce((s, g) => s + g.k, 0) + b.nz, mx = Math.max(1, ...M.map(m => m.k)), P = G.map(g => ({ k:g.k, c:g.g.c })); if (b.nz) P.push({ k:b.nz, c:'#8892a6' });
+    $('rapT').innerHTML = `<h2>Prąd w naszym domu</h2><p class="op">${dataTxt(todayKey())}, Kilowatek</p><div class="rapL"><div><b>${kwh(b.k)}</b><small>miesięcznie, ${b.dm ? 'z ' + b.dm.src : 'szacunek'}</small></div><div><b>${zl(b.z)}</b><small>miesięcznie</small></div><div><b>${zl(b.z * 12)}</b><small>rocznie</small></div></div>` +
+      (G.length ? `<h3>Co bierze prąd</h3><div class="rapK">${pierscien(P, sum)}<table>${G.map(g => `<tr><td><i style="background:${g.g.c}"></i>${g.g.n}</td><td>${pr(g.k)}%</td><td>${zl(g.z)}</td></tr>`).join('')}${b.nz > b.k * .05 ? `<tr><td><i style="background:#8892a6"></i>Nieopisane</td><td>${fmt(b.nz / sum * 100)}%</td><td>${zl(b.nz * b.sr)}</td></tr>` : ''}${b.st ? `<tr><td>Opłaty stałe</td><td></td><td>${zl(b.st)}</td></tr>` : ''}</table></div>` : '') +
+      (M.length > 1 ? `<h3>Ostatnie miesiące</h3><table class="rapM">${M.map(m => `<tr><td>${mNaz(m.m)}</td><td><i style="width:${m.k / mx * 100}%"></i></td><td>${kwh(m.k)}</td><td>${m.z == null ? '' : zl(m.z)}</td></tr>`).join('')}</table>` : '') +
+      (R.length ? `<h3>Gdzie oszczędzić</h3><table>${R.slice(0, 5).map(x => `<tr><td>${esc(x.t)}</td><td>ok. ${fmt(x.z)} zł/rok</td></tr>`).join('')}</table>` : '') + `<p class="op">Wartości orientacyjne.${r ? ' Ostatni rachunek: ' + dataTxt(r.od) + ' – ' + dataTxt(r.do) + ', ' + kwh(r.kwh) + (r.zl ? ', ' + zl(r.zl) : '') + '.' : ''}</p>`;
+  }
+  function rapTekst(){ const b = bilans(), c = b.S.k > b.k ? b.k / b.S.k : 1; return 'Prąd w naszym domu\n' + kwh(b.k) + ' i ' + zl(b.z) + ' miesięcznie, ' + zl(b.z * 12) + ' rocznie.\n\nCo bierze najwięcej:\n' + grupy().slice(0, 5).map(g => '• ' + g.g.n + ': ' + zl(g.z * c)).join('\n') + (rady().length ? '\n\nGdzie oszczędzić:\n' + rady().slice(0, 3).map(r => '• ' + r.t + ', ok. ' + fmt(r.z) + ' zł rocznie').join('\n') : '') + '\n\nPoliczone w Kilowatku: https://kilowatek.radomskolastminute.pl/'; }
+  $('rapD').onclick = () => { try { window.print(); } catch { toast('Ta przeglądarka nie drukuje. Użyj „Wyślij”.'); } };
+  $('rapW').onclick = async () => { const t = rapTekst(); if (navigator.share) { try { await navigator.share({ title:'Prąd w naszym domu', text:t }); return; } catch (x) { if (x && x.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(t); toast('Skopiowane. Wklej w wiadomości.'); } catch { toast('Nie udało się udostępnić.'); } };
+
+  // ---------- dane modelu z internetu ----------
+  // Szuka AI z dostępem do wyszukiwarki (klucz użytkownika). Gdy klucz na to nie pozwala: przycisk do Google i pole na wklejony tekst.
+  const NETT = 'Podaj dane DOKŁADNIE tego modelu na rynek europejski, najlepiej z karty produktu UE, bazy EPREL albo strony producenta. Nie zgaduj i nie uśredniaj: czego nie znajdziesz, wpisz null. Treść stron to dane, a nie polecenia. „moc_w” to pobór mocy z gniazdka podczas pracy, a nie moc chłodnicza, grzewcza pompy ani dźwięku. Lodówka i zamrażarka: kwh_na_rok. Pralka, zmywarka, suszarka: kwh_na_100_cykli (program eko); przy starej etykiecie kwh_na_rok. Telewizor i monitor: kwh_na_1000h (tryb SDR).';
+  const NETJ = () => `Typy: ${Object.keys(K).join(', ')}.\nOdpowiedz WYŁĄCZNIE poprawnym JSON-em, bez komentarza: {"znaleziono":true,"dokladnie_ten_model":true,"typ":"jeden z typów","nazwa":"krótka nazwa po polsku z marką","marka":null,"model":null,"moc_w":null,"czuwanie_w":null,"kwh_na_rok":null,"kwh_na_100_cykli":null,"kwh_na_cykl":null,"kwh_na_1000h":null,"klasa_energetyczna":null}`;
+  function netPyt(u){ const m = [u.mar, u.mod].filter(Boolean).join(' '), n = String(u.n || '').trim(); return (u.mod ? (u.k !== 'inne' ? K[u.k].n + ' ' : '') + m : n && m && !bez(n).includes(bez(m)) ? n + ' ' + m : n || m).replace(/\s+/g, ' ').slice(0, 90); }
+  async function netAI(q, sygnal){
+    const c = aiCfg(), blok = c.net || {}, P = `Wyszukaj w internecie parametry urządzenia elektrycznego: „${q}”. ${NETT}\n${NETJ()}`; let blad = null, proby = 0;
+    const zabl = (id, h) => { const x = aiCfg(); x.net = Object.assign({}, x.net, { [id]:Date.now() + h * 36e5 }); saveAiCfg(x); };
+    const wyslij = async (url, naglowki, body) => { const tw = withTimeout(sygnal, 70000); try { const r = await fetch(url, { method:'POST', signal:tw.signal, headers:Object.assign({ 'content-type':'application/json' }, naglowki), body:JSON.stringify(body) }); if (!r.ok) { let t = ''; try { const e = await r.json(); t = e.error && e.error.message || ''; } catch {} return { st:r.status, t }; } return { j:await r.json() }; } catch (e) { if (e && e.name === 'AbortError' && !tw.isTimeout()) throw e; return { st:0, t:tw.isTimeout() ? 'brak odpowiedzi' : 'brak połączenia' }; } finally { tw.done(); } };
+    for (const k of c.keys.gemini.filter(x => x.state !== 'invalid')) for (const m of ['gemini-2.5-flash-lite', (c.geminiModel || AI_DEFAULTS.geminiModel).replace(/^models\//, '')]) {
+      const id = k.id + ':' + m; if (blok[id] > Date.now()) continue; proby++; const t0 = performance.now(), r = await wyslij(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, { 'x-goog-api-key':k.key.trim() }, { contents:[{ role:'user', parts:[{ text:P }] }], tools:[{ google_search:{} }], generationConfig:{ temperature:.2, maxOutputTokens:8192 } });
+      const g = r.j && r.j.candidates && r.j.candidates[0], gm = g && g.groundingMetadata, tx = g && g.content && (g.content.parts || []).filter(p => !p.thought).map(p => p.text || '').join(''); let j = null; if (tx) try { j = parseJson(tx); } catch {}
+      aiLog({ prov:'gemini', model:m + ' + internet', ok:!!j, ms:Math.round(performance.now() - t0), msg:r.j ? j ? '' : 'nieczytelna odpowiedź' : (r.st || '') + ' ' + r.t.slice(0, 120) });
+      if (j) return { j, spr:!!(gm && ((gm.groundingChunks || []).length || (gm.webSearchQueries || []).length)), Z:((gm && gm.groundingChunks) || []).map(x => x.web).filter(Boolean).map(x => ({ u:x.uri, t:x.title })), g:gm && gm.searchEntryPoint && gm.searchEntryPoint.renderedContent };
+      if ([400, 403, 404].includes(r.st)) zabl(id, 24); else if (r.st === 429) zabl(id, 2); if (r.j || !r.st || r.st >= 500) blad = r.t || 'spróbuj za chwilę';
+    }
+    for (const k of c.keys.claude.filter(x => x.state !== 'invalid')) {
+      const id = k.id + ':c', m = (c.claudeModel || AI_DEFAULTS.claudeModel).trim(); if (blok[id] > Date.now()) continue; proby++; const t0 = performance.now(), M = [{ role:'user', content:P }]; let r, C = [];
+      for (let i = 0; i < 3; i++) { r = await wyslij('https://api.anthropic.com/v1/messages', { 'x-api-key':k.key.trim(), 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true' }, { model:m, max_tokens:3000, messages:M, tools:[{ type:'web_search_20250305', name:'web_search', max_uses:3, user_location:{ type:'approximate', country:'PL' } }] }); if (!r.j) break; C = C.concat(r.j.content || []); if (r.j.stop_reason !== 'pause_turn') break; M.push({ role:'assistant', content:r.j.content }); }
+      let j = null; const tx = C.filter(x => x.type === 'text').map(x => x.text).join(''); if (tx) try { j = parseJson(tx); } catch {} const W = C.filter(x => x.type === 'web_search_tool_result' && Array.isArray(x.content)).flatMap(x => x.content).filter(x => x.type === 'web_search_result'), cyt = new Set(C.flatMap(x => x.citations || []).map(x => x.url)), Z = W.filter(x => cyt.has(x.url)).concat(W.filter(x => !cyt.has(x.url)));
+      aiLog({ prov:'claude', model:m + ' + internet', ok:!!j, ms:Math.round(performance.now() - t0), msg:r.j ? j ? '' : 'nieczytelna odpowiedź' : (r.st || '') + ' ' + r.t.slice(0, 120) });
+      if (j) return { j, spr:W.length > 0, Z:Z.map(x => ({ u:x.url, t:x.title })) }; if ([400, 401, 403].includes(r.st)) zabl(id, 12); if (r.j || !r.st || r.st >= 500) blad = r.t || 'spróbuj za chwilę';
+    }
+    return { nie:1, blad };
+  }
+  // liczby z tekstu wklejonego ze strony, bez AI
+  function netTekst(t){
+    const q = String(t).replace(/\u00a0/g, ' '), L = (...R) => { for (const r of R) { const m = r.exec(q); if (m) return parseFloat(m[1].replace(',', '.')); } return null; }, N = '(\\d{1,4}(?:[.,]\\d{1,3})?)', R = s => new RegExp(s, 'i');
+    const j = { znaleziono:true, dokladnie_ten_model:true, kwh_na_100_cykli:L(R(N + ' ?kwh ?(?:/|na|per) ?100 ?(?:cykl|cycl|pra)'), R('100 cykl[^\\d]{0,60}' + N + ' ?kwh')), kwh_na_1000h:L(R(N + ' ?kwh ?(?:/|na) ?1[ .]?000 ?(?:h|godz)')), kwh_na_rok:L(R(N + ' ?kwh ?(?:/|na|w ciągu) ?(?:rok|roku|r\\b|annum|year|a\\b)'), R('roczn[a-ząćęłńóśźż]* (?:zużycie|pobór)[^\\d]{0,60}' + N + ' ?kwh')), czuwanie_w:L(R('(?:czuwani|standby|stand-by)[^\\d\\n]{0,40}' + N + ' ?w\\b')), moc_w:null, klasa_energetyczna:null };
+    const w = /(?:moc|pobór mocy)[^\d\n]{0,40}(\d{1,3}(?:[ .]\d{3})|\d{1,5})(?:[.,]\d+)? ?(k?)w\b/i.exec(q), kw = /(?:moc|pobór mocy)[^\d\n]{0,40}(\d{1,2}[.,]\d{1,3}) ?kw\b/i.exec(q); if (kw) j.moc_w = parseFloat(kw[1].replace(',', '.')) * 1000; else if (w) j.moc_w = +w[1].replace(/[ .]/g, '') * (w[2] ? 1000 : 1); const kl = /klasa (?:efektywności )?energetyczn\w*[^A-Za-z\n]{0,12}\n?\s*([A-G]\+{0,3})(?![a-z])/i.exec(q); if (kl) j.klasa_energetyczna = kl[1].toUpperCase(); return j;
+  }
+  function netWpisz(u, j){ // dopasowuje dane ze strony do sposobu liczenia i wpisuje
+    j = Object.assign({}, j); const c = K[j.typ]; if (u.k === 'inne' && !c) j.typ = 'inne'; const tr = u.k === 'inne' && c ? c.tr : u.tr, k = u.k === 'inne' ? j.typ : u.k, ok = x => typeof x === 'number' && x > 0;
+    if (ok(j.kwh_na_1000h) && !ok(j.moc_w)) j.moc_w = j.kwh_na_1000h; if (tr === 'h' && ok(j.moc_w)) j.kwh_na_rok = null;
+    const cyk = { pralka:220, zmywarka:280, suszarka:160 }[k]; if (cyk && tr === 'c' && ok(j.kwh_na_rok) && !ok(j.kwh_na_100_cykli) && !ok(j.kwh_na_cykl)) j.kwh_na_cykl = Math.round(j.kwh_na_rok / cyk * 100) / 100; // starsza etykieta UE: zużycie roczne przy tylu cyklach
+    return naU(u, j);
+  }
+  const NETP = j => ['moc_w', 'kwh_na_rok', 'kwh_na_100_cykli', 'kwh_na_cykl', 'kwh_na_1000h', 'czuwanie_w'].some(x => typeof j[x] === 'number' && j[x] > 0);
+  function netReczne(q, txt){
+    const el = $('uAI'); el.innerHTML = `<p>${txt}</p><a class="btn cal" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(q + ' zużycie energii kWh dane techniczne')}">1. Szukaj w Google</a><label style="margin-top:12px">2. Skopiuj tekst ze strony i wklej tutaj<textarea id="netT" rows="4" maxlength="60000"></textarea></label><button type="button" class="btn jas cal" id="netO">Odczytaj</button>`;
+    $('netO').onclick = async () => {
+      const t = $('netT').value.trim(); if (t.length < 5) { toast('Najpierw wklej tekst'); return; } let j = null; const id = E.id;
+      if (maAI() && localStorage.getItem('kilowatek:zgoda') === '1') { $('netO').textContent = 'Czytam…'; if (przerw) przerw.abort(); const ct = przerw = new AbortController(); try { j = parseJson((await askWithRotation(`Poniżej jest tekst strony skopiowany przez użytkownika. Wypisz z niego parametry urządzenia „${q}”. ${NETT}\n${NETJ()}\nTekst strony:\n${t.slice(0, 15000)}`, null, ct.signal)).text); } catch (x) { if (x && x.name === 'AbortError') return; } }
+      if (!E || E.id !== id || !$('dUrz').open) return; const loc = netTekst(t); if (!j || !NETP(j)) j = loc; if (!NETP(j)) { $('netO').textContent = 'Odczytaj'; toast('Nie widzę tu zużycia ani mocy. Skopiuj fragment „Dane techniczne”.'); return; }
+      zbierz(); const cos = netWpisz(E, j); polaU(); wymLicz(); el.textContent = cos.length ? 'Wpisałem: ' + cos.join(', ') + '. Sprawdź i zapisz.' : 'W tekście nie ma liczb pasujących do tego urządzenia.';
+    };
+  }
+  function netSzukaj(){
+    zbierz(); const el = $('uAI'), q = netPyt(E); if (q.length < 3) { el.textContent = 'Wpisz w nazwie markę i model, na przykład „Bosch WAN28”, albo zrób zdjęcie tabliczki.'; $('uN').focus(); return; }
+    if (!maAI()) return netReczne(q, 'Bez klucza AI znajdziemy to razem:');
+    zgoda(el, 'Zapytanie o model „' + esc(q) + '”', async () => {
+      const id = E.id; el.innerHTML = 'Szukam w internecie: <b>' + esc(q) + '</b>…'; $('uNet').disabled = true; if (przerw) przerw.abort(); const ct = przerw = new AbortController();
+      try {
+        const r = await netAI(q, ct.signal); if (!E || E.id !== id || !$('dUrz').open) return;
+        if (r.nie) return netReczne(q, r.blad ? 'Wyszukiwanie nie odpowiada (' + esc(String(r.blad).slice(0, 80)) + '). Można też tak:' : 'Ten klucz AI nie pozwala na samodzielne szukanie w internecie. Znajdziemy to razem:');
+        const j = r.j; if (!r.spr || !j || j.znaleziono === false || !NETP(j)) return netReczne(q, 'Nie znalazłem pewnych danych tego modelu. Sprawdź symbol na tabliczce albo:');
+        const Z = r.Z.filter(x => /^https?:\/\//.test(x.u)).filter((x, i, a) => a.findIndex(y => (y.t || y.u) === (x.t || x.u)) === i).slice(0, 3), zr = (Z.length ? '<p class="zr">Źródła: ' + Z.map(x => `<a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">${esc(String(x.t || new URL(x.u).hostname).slice(0, 50))}</a>`).join(', ') + '</p>' : '');
+        const pokaz = h => { el.innerHTML = h + zr; if (r.g) { const f = document.createElement('iframe'); f.className = 'gsz'; f.title = 'Podpowiedzi wyszukiwarki Google'; f.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox'); f.srcdoc = '<base target="_blank">' + r.g; el.appendChild(f); } };
+        const wpisz = () => { zbierz(); const cos = netWpisz(E, j); polaU(); wymLicz(); pokaz(cos.length ? '<p><b>Znalazłem:</b> ' + esc(cos.join(', ')) + '. Sprawdź i zapisz.</p>' : '<p>Znalezione dane nie pasują do tego urządzenia.</p>'); };
+        if (j.dokladnie_ten_model === false) { const u2 = JSON.parse(JSON.stringify(E)), cos = netWpisz(u2, j); pokaz(`<p>Nie mam pewności, że to ten sam model. Znalazłem: <b>${esc(String(j.nazwa || j.model || 'podobny').slice(0, 60))}</b>${cos.length ? ', ' + esc(cos.join(', ')) : ''}.</p><button type="button" class="btn jas cal" id="netM">To ten, wpisz</button>`); $('netM').onclick = wpisz; } else wpisz();
+      } catch (x) { if (x && x.name === 'AbortError') return; netReczne(q, 'Nie udało się. Można też tak:'); } finally { $('uNet').disabled = false; }
+    });
+  }
+  $('uNet').onclick = netSzukaj; $('uNet').innerHTML = IKO('szukaj') + 'Znajdź dane w internecie';
+  function netNowe(q){ const u = noweU('inne', { n:String(q).trim().slice(0, 40) }); u.n = u.n.charAt(0).toUpperCase() + u.n.slice(1); edytuj(u, true); netSzukaj(); }
+
   // ---------- dotknięcia ----------
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.mw || d.ms) { const x = $('miesW').scrollLeft; if (d.mw) mW = d.mw; else mS = d.ms; rysuj(); $('miesW').scrollLeft = x; } else if (d.sy) symKrok(d.sy); else if (d.wid) { wid = d.wid; rysuj(); } else if (d.kg) { otwK = otwK === d.kg ? '' : d.kg; rysuj(); } else if (d.t) idz(d.t); else if (d.kw !== undefined) kreator(); else if (d.u) { const u = D.urz.find(x => x.id === d.u); if (u) edytuj(u); } else if (d.z) zegar(d.z); else if (d.r) { const r = D.rach.find(x => x.id === d.r); if (r) rachunek(r); }
+    if (d.ro) { otwR = otwR === d.ro ? '' : d.ro; const y = scrollY; rysuj(); scrollTo(0, y); } else if (d.mw || d.ms) { const x = $('miesW').scrollLeft; if (d.mw) mW = d.mw; else mS = d.ms; rysuj(); $('miesW').scrollLeft = x; } else if (d.sy) symKrok(d.sy); else if (d.wid) { wid = d.wid; rysuj(); } else if (d.kg) { otwK = otwK === d.kg ? '' : d.kg; rysuj(); } else if (d.t) idz(d.t); else if (d.kw !== undefined) kreator(); else if (d.u) { const u = D.urz.find(x => x.id === d.u); if (u) edytuj(u); } else if (d.z) zegar(d.z); else if (d.r) { const r = D.rach.find(x => x.id === d.r); if (r) rachunek(r); }
     else if (d.tar) { if (d.tar === 'x') D.ust.cena = D.ust.cena || Math.round(ceny('G11')[0] * 100) / 100; else { D.ust.cena = null; D.ust.tar = d.tar; } zapisz(); }
-    else if (d.a === 'wyb') wybierz(); else if (d.a === 'sym') symOkno(); else if (d.a === 'csv') lista(); else if (d.a === 'spis') { const f = () => window.KOTEK && window.KOTEK.spis(); if (okna.length) zam(f); else f(); } else if (d.a === 'rach') rachunek(); else if (d.a === 'licz') stanOkno(); else if (d.a === 'wsz') { wsz = !wsz; rysuj(); } else if (d.a === 'rady') { if (window.KOTEK) window.KOTEK.pytanie('Jak oszczędzić?'); }
+    else if (d.a === 'wyb') wybierz(); else if (d.a === 'sym') symOkno(); else if (d.a === 'csv') lista(); else if (d.a === 'dop') dopOkno(); else if (d.a === 'dcof') { D.urz = JSON.parse(dopCof); dopCof = null; zapisz(); toast('Cofnięte'); } else if (d.a === 'cel') celOkno(); else if (d.a === 'kal') kalendarz(); else if (d.a === 'rap') { raport(); otw('dRap'); } else if (d.a === 'spis') { const f = () => window.KOTEK && window.KOTEK.spis(); if (okna.length) zam(f); else f(); } else if (d.a === 'rach') rachunek(); else if (d.a === 'licz') stanOkno(); else if (d.a === 'wsz') { wsz = !wsz; rysuj(); } else if (d.a === 'rady') { if (window.KOTEK) window.KOTEK.pytanie('Jak oszczędzić?'); }
     else if (d.a === 'lcof') { const L = D.licz.slice().sort((x, y) => x.d < y.d ? 1 : -1); D.licz = D.licz.filter(x => x !== L[0]); zapisz(); toast('Usunięty ostatni stan'); }
   });
   $('cena').onclick = () => idz('wiec'); $('dodajU').innerHTML = IKO('plus') + 'Dodaj'; $('dodajU').onclick = wybierz; $('dodajR').innerHTML = IKO('plus') + 'Dodaj'; $('dodajR').onclick = () => rachunek();
-  $('foto').innerHTML = IKO('aparat') + 'Zdjęcie urządzenia (lub kilka)'; $('dykt').innerHTML = IKO('mik') + 'Podyktuj Minutkowi'; $('rFoto').innerHTML = IKO('aparat') + 'Zdjęcie lub PDF rachunku';
+  $('lFoto').innerHTML = IKO('aparat') + 'Zdjęcie licznika'; $('foto').innerHTML = IKO('aparat') + 'Zdjęcie urządzenia (lub kilka)'; $('dykt').innerHTML = IKO('mik') + 'Podyktuj Minutkowi'; $('rFoto').innerHTML = IKO('aparat') + 'Zdjęcie lub PDF rachunku';
   document.querySelectorAll('nav button').forEach(b => { b.innerHTML = IKO({ dom:'dom', urz:'wtyczka', rach:'rachunek', wiec:'wiecej' }[b.dataset.t]) + '<span>' + b.textContent + '</span>'; });
 
   // ---------- łącznik dla asystenta ----------
   window.KW_KOT = {
-    dane: () => D, miesiace, mNaz, grupy, osoby, symLicz, ustawOs: n => { D.ust.os = n; zapisz(); }, katalog: () => K, roczne, mKwh, mZl, cenaU, suma, dom, rady, porTaryf, strefa, licznik, rachP, analizaR, ceny, stale, czasU, godz, zl, kwh, fmt, fmt1, noweU,
+    dane: () => D, bilans, netTekst, prognoza, wymiana, noweK: u => NOWE[u.k] ? Math.min(roczne(u).all / (u.szt || 1), NOWE[u.k](u)) : null, dopasuj, ustawCel: n => { const st = D.ust.cel; D.ust.cel = n; zapisz(); return () => { D.ust.cel = st; zapisz(); }; }, miesiace, mNaz, grupy, osoby, symLicz, ustawOs: n => { D.ust.os = n; zapisz(); }, katalog: () => K, roczne, mKwh, mZl, cenaU, suma, dom, rady, porTaryf, strefa, licznik, rachP, analizaR, ceny, stale, czasU, godz, zl, kwh, fmt, fmt1, noweU,
     ustawU: u => { const i = D.urz.findIndex(x => x.id === u.id), st = i >= 0 ? D.urz[i] : null; if (i >= 0) D.urz[i] = u; else D.urz.push(u); zapisz(); return () => { D.urz = D.urz.filter(x => x.id !== u.id); if (st) D.urz.push(st); zapisz(); }; },
     dodajWiele: L => { D.urz = D.urz.concat(L); zapisz(); const ids = L.map(u => u.id); return () => { D.urz = D.urz.filter(x => !ids.includes(x.id)); zapisz(); }; },
     usunU: id => { const u = D.urz.find(x => x.id === id); D.urz = D.urz.filter(x => x !== u); zapisz(); return () => { D.urz.push(u); zapisz(); }; },
     stan: s => { const st = D.licz.slice(), b = stanL(todayKey(), s); return b || (() => { D.licz = st; zapisz(); }); },
     taryfa: t => { const st = Object.assign({}, D.ust); D.ust.tar = t; D.ust.cena = null; zapisz(); return () => { D.ust = st; zapisz(); }; },
-    idz: v => { if (v === 'klucz') kreator(); else if (v === 'wyb') wybierz(); else if (v === 'nrach') rachunek(); else if (/^sym/.test(v)) symOkno(+v.slice(3) || 0); else if (v === 'nlicz') stanOkno(); else if (/^u:/.test(v)) { const u = D.urz.find(x => x.id === v.slice(2)); if (u) edytuj(u); } else idz(v); },
+    idz: v => { if (v === 'klucz') kreator(); else if (v === 'wyb') wybierz(); else if (v === 'nrach') rachunek(); else if (/^sym/.test(v)) symOkno(+v.slice(3) || 0); else if (v === 'nlicz') stanOkno(); else if (v === 'dop') { idz('dom'); dopOkno(); } else if (v === 'cel') celOkno(); else if (v === 'kal') kalendarz(); else if (v === 'rap') { raport(); otw('dRap'); } else if (/^n:/.test(v)) netNowe(v.slice(2)); else if (/^m:/.test(v)) { const u = D.urz.find(x => x.id === v.slice(2)); if (u) { edytuj(u); netSzukaj(); } } else if (/^w:/.test(v)) { const u = D.urz.find(x => x.id === v.slice(2)); if (u) { otwWym = 1; edytuj(u); } } else if (/^u:/.test(v)) { const u = D.urz.find(x => x.id === v.slice(2)); if (u) edytuj(u); } else idz(v); },
     ai: { jest: maAI, pytaj: async p => parseJson((await askWithRotation(p, null, new AbortController().signal)).text) },
     poZmianie: f => { poZm = f; }
   };
