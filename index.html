@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kilowatek – co w domu bierze prąd</title>
+<meta name="description" content="Sprawdź, które urządzenia w domu biorą najwięcej prądu, przeczytaj rachunek ze zdjęcia i zobacz, gdzie oszczędzić. Za darmo, bez konta.">
+<meta name="theme-color" content="#12203a">
+<link rel="canonical" href="https://kilowatek.radomskolastminute.pl/">
+<meta property="og:title" content="Kilowatek – co w domu bierze prąd"><meta property="og:description" content="Urządzenia, rachunek ze zdjęcia i podpowiedzi, gdzie oszczędzić."><meta property="og:image" content="https://kilowatek.radomskolastminute.pl/ikona-512.png"><meta property="og:locale" content="pl_PL">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="ikona.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="ikona-180.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<header><h1><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 5 13.5h5.5L9.5 22 19 10h-6z"/></svg>Kilowatek</h1><button class="cena" id="cena" type="button" aria-label="Cena prądu i taryfa"></button></header>
+<main>
+<section id="t-dom">
+  <kotek-kilowat></kotek-kilowat>
+  <div id="domBox"></div>
+</section>
+<section id="t-urz" hidden><div class="nag"><h2>Urządzenia</h2><button class="btn" id="dodajU" type="button"></button></div><div id="urzBox"></div></section>
+<section id="t-rach" hidden><div class="nag"><h2>Rachunki</h2><button class="btn" id="dodajR" type="button"></button></div><div id="rachBox"></div></section>
+<section id="t-wiec" hidden>
+  <h2 class="samo">Więcej</h2>
+  <div class="karta"><h3>Cena prądu</h3>
+    <div class="seg" id="segTar" role="group" aria-label="Taryfa"></div>
+    <div id="tarInfo"></div>
+  </div>
+  <div class="karta" id="kartaAI"><h3>Klucz AI</h3>
+    <p class="op">Do czytania rachunków i urządzeń ze zdjęć. <b id="aiActive"></b></p>
+    <button class="btn zol cal" id="kwOtworz" type="button">Dodaj darmowy klucz (2 min)</button>
+    <h4>Google Gemini</h4><div id="gKeys"></div><div class="wiersz"><input id="gKeyNew" type="password" autocomplete="off" spellcheck="false" placeholder="Wklej klucz Gemini" aria-label="Klucz Gemini"><button class="btn" id="gKeyAdd" type="button">Zapisz</button></div>
+    <details><summary>Klucz Claude</summary><div id="cKeys"></div><div class="wiersz"><input id="cKeyNew" type="password" autocomplete="off" spellcheck="false" placeholder="Wklej klucz Claude" aria-label="Klucz Claude"><button class="btn" id="cKeyAdd" type="button">Zapisz</button></div></details>
+  </div>
+  <div class="karta"><h3>Kopia danych</h3><div class="wiersz"><button class="btn jas" id="kopZ" type="button">Zapisz kopię</button><button class="btn jas" id="kopW" type="button">Wczytaj</button><input type="file" id="kopP" accept="application/json,.json" hidden></div></div>
+  <div class="karta pomoc"><h3>Pomoc</h3>
+    <details><summary>Jak to liczę?</summary><p>Moc × czas używania × cena za kWh. Przy urządzeniach grzejących uwzględniam, że grzałka pracuje z przerwami. Lodówkę liczę z etykiety (kWh na rok). To szacunek: dokładny wynik daje watomierz za kilkadziesiąt złotych wpięty między gniazdko a urządzenie.</p></details>
+    <details><summary>Skąd mam znać moc?</summary><p>Jest na tabliczce znamionowej z tyłu lub od spodu urządzenia, w watach (W). Zrób jej zdjęcie, a przeczytam. Na etykiecie energetycznej szukaj liczby kWh.</p></details>
+    <details><summary>Skąd są ceny?</summary><p>Ze stawek PGE na 2026 i 2027 rok dla taryf G11, G12 i G12w, z VAT i akcyzą. Radomsko leży na obszarze PGE Dystrybucja. Jeśli masz innego sprzedawcę lub ofertę, wpisz własną cenę. Zawsze ważniejszy jest Twój rachunek.</p></details>
+    <details><summary>Co potrafi Minutek?</summary><p>Mów albo pisz: „co bierze najwięcej?”, „jak oszczędzić?”, „dodaj telewizor 3 godziny dziennie”, „ile kosztuje 2 godziny piekarnika?”, „czy opłaca mi się G12?”, „stan licznika 15230”. Każdą zmianę potwierdzasz, a „cofnij” ją odwraca.</p></details>
+    <details id="pryw"><summary>Prywatność</summary><p>Nie ma kont, reklam ani śledzenia. Urządzenia, rachunki i zdjęcia urządzeń zostają w Twojej przeglądarce. Zdjęcia rachunku nie zapisuję.</p><p>Gdy użyjesz AI, zdjęcie, plik lub pytanie trafia prosto z telefonu do Google (Gemini) albo Anthropic (Claude), przez Twój klucz i na zasadach tej firmy. Przy darmowym kluczu firma może używać przesłanych treści do ulepszania usług, dlatego przed wysłaniem zamaż imię, adres i numery. Google wymaga, by z Gemini API korzystały osoby od 18 lat.</p><p>Przy mówieniu dźwięk zamienia na tekst przeglądarka, np. Chrome przez usługę Google. Strona działa na serwerach GitHub Pages, które mogą zapisywać adres IP. Dane usuniesz, czyszcząc dane strony w przeglądarce.</p><p>Aplikację prowadzi Radomsko Last Minute: <a href="mailto:kontakt@radomskolastminute.pl">kontakt@radomskolastminute.pl</a></p></details>
+  </div>
+  <p class="stopka"><a href="https://aplikacje.radomskolastminute.pl/">Inne aplikacje Radomsko Last Minute</a></p>
+</section>
+</main>
+<nav aria-label="Menu"><button data-t="dom" type="button">Dom</button><button data-t="urz" type="button">Urządzenia</button><button data-t="rach" type="button">Rachunki</button><button data-t="wiec" type="button">Więcej</button></nav>
+
+<dialog id="dWyb" aria-labelledby="hWyb"><div class="gl"><h2 id="hWyb">Co masz w domu?</h2><button class="x" data-x type="button" aria-label="Zamknij">✕</button></div>
+  <div class="tr"><button class="btn zol cal" id="foto" type="button"></button><input type="file" id="fotoP" accept="image/*" hidden><input id="szuk" type="search" placeholder="Szukaj urządzenia" aria-label="Szukaj urządzenia" autocomplete="off"><div id="katBox"></div></div>
+  <div class="dol"><button class="btn cal" id="wybOk" type="button">Gotowe</button></div></dialog>
+
+<dialog id="dUrz" aria-labelledby="hUrz"><form class="fo" id="fUrz" novalidate><div class="gl"><h2 id="hUrz">Urządzenie</h2><button class="x" data-x type="button" aria-label="Zamknij">✕</button></div>
+  <div class="tr"><div class="foto"><button type="button" id="uFoto" aria-label="Zrób lub wybierz zdjęcie"></button><div class="wyn" id="uWyn" aria-live="polite"></div></div><input type="file" id="uFotoP" accept="image/*" hidden><div id="uAI" class="stan" aria-live="polite"></div>
+    <label>Nazwa<input id="uN" maxlength="40" autocomplete="off"></label>
+    <div class="seg" id="uTryb" role="group" aria-label="Jak liczyć"></div>
+    <div id="uPola"></div>
+    <details><summary>Więcej ustawień</summary><div class="siatka"><label>Sztuk<input id="uSzt" inputmode="numeric"></label><label>Miesięcy w roku<input id="uMies" inputmode="numeric"></label><label>Czuwanie (W)<input id="uSb" inputmode="decimal"></label><label>Miejsce<input id="uMsc" maxlength="24" list="msc" autocomplete="off"><datalist id="msc"></datalist></label></div><label class="ptak"><input type="checkbox" id="uList"> Wyłączam z prądu, gdy nie używam</label><label class="ptak"><input type="checkbox" id="uTan"> Włączam w tańszych godzinach</label></details>
+    <div id="uCzas"></div></div>
+  <div class="dol"><button type="button" class="btn jas" id="uUsun">Usuń</button><button class="btn" type="submit">Zapisz</button></div></form></dialog>
+
+<dialog id="dRach" aria-labelledby="hRach"><form class="fo" id="fRach" novalidate><div class="gl"><h2 id="hRach">Rachunek</h2><button class="x" data-x type="button" aria-label="Zamknij">✕</button></div>
+  <div class="tr"><button class="btn zol cal" id="rFoto" type="button"></button><input type="file" id="rFotoP" accept="image/*,application/pdf" hidden>
+    <div id="rZam" hidden><p class="op"><b>Zamaż palcem</b> imię, adres i numery.</p><canvas id="rCv" aria-label="Zdjęcie rachunku do zamazania"></canvas><div class="wiersz"><button type="button" class="btn jas" id="rCof">Cofnij</button><button type="button" class="btn" id="rCzyt">Odczytaj</button></div></div>
+    <div id="rAI" class="stan" aria-live="polite"></div>
+    <div class="siatka"><label>Od<input type="date" id="rOd"></label><label>Do<input type="date" id="rDo"></label></div>
+    <div class="siatka"><label>Zużycie (kWh)<input id="rKwh" inputmode="decimal" autocomplete="off"></label><label>Kwota za ten okres (zł)<input id="rZl" inputmode="decimal" autocomplete="off"></label></div>
+    <div class="siatka" id="rStr"><label>W tym droższe (kWh)<input id="rDz" inputmode="decimal"></label><label>W tym tańsze (kWh)<input id="rNo" inputmode="decimal"></label></div>
+    <label class="ptak"><input type="checkbox" id="rProg"> To prognoza, a nie odczyt licznika</label><p class="blad" id="rBl" role="alert"></p></div>
+  <div class="dol"><button type="button" class="btn jas" id="rUsun">Usuń</button><button class="btn" type="submit">Zapisz</button></div></form></dialog>
+
+<dialog id="dKlucz" aria-labelledby="hKl"><div class="gl"><h2 id="hKl">Darmowy klucz AI</h2><button class="x" data-x type="button" aria-label="Zamknij">✕</button></div>
+  <div class="tr"><p class="op">Zdjęcia czyta Gemini od Google. Masz już klucz w Talerzyku? Wklej tu ten sam.</p><ol class="kroki">
+    <li><b>Otwórz Google AI Studio</b> i zaloguj się kontem Google.<a class="btn cal" href="https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Faistudio.google.com%2Fapp%2Fapikey" target="_blank" rel="noopener">Otwórz Google AI Studio</a></li>
+    <li><b>Kliknij „Create API key”</b> i zostaw domyślny projekt.</li>
+    <li><b>Skopiuj klucz.</b> Zaczyna się od AQ. albo AIza.</li>
+    <li><b>Wróć tutaj i wklej.</b><button class="btn zol cal" id="kwPaste" type="button">Wklej klucz i sprawdź</button><div class="wiersz"><input id="kwKey" type="password" autocomplete="off" spellcheck="false" placeholder="albo wklej tutaj" aria-label="Klucz"><button class="btn" id="kwAdd" type="button">Zapisz</button></div><div id="kwStatus" class="stan" aria-live="polite"></div></li></ol>
+    <p class="op">Klucz zostaje tylko w tym telefonie. Bez klucza też działa liczenie i większość odpowiedzi Minutka.</p></div></dialog>
+
+<dialog id="dLicz" aria-labelledby="hLicz"><form class="fo" id="fLicz" novalidate><div class="gl"><h2 id="hLicz">Stan licznika</h2><button class="x" data-x type="button" aria-label="Zamknij">✕</button></div><div class="tr"><div class="siatka"><label>Dzień<input type="date" id="lD"></label><label>Stan (kWh)<input id="lS" inputmode="decimal" autocomplete="off"></label></div><p class="op">Przepisz liczbę z licznika bez cyfr po przecinku. Przy dwóch strefach podaj sumę.</p><p class="blad" id="lBl" role="alert"></p></div><div class="dol"><button class="btn cal" type="submit">Zapisz</button></div></form></dialog>
+
+<div id="toast" popover="manual" role="status"></div>
+<script src="ikony.js?v=1"></script><script src="dane.js?v=1"></script><script src="app.js?v=1"></script><script src="asystent.js?v=1"></script>
+</body>
+</html>
