@@ -1,0 +1,4 @@
+Biblioteki do czytania rachunku w telefonie (licencja Apache-2.0):
+- tesseract.js 7.0.0 i tesseract.js-core, dane jezyka polskiego (best_int 4.0.0)
+- pdf.js 4.10.38 (Mozilla), wersja legacy
+Pelna tresc licencji: https://www.apache.org/licenses/LICENSE-2.0
