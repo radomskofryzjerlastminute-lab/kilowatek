@@ -189,7 +189,7 @@ function domRaz() { var b = A.bilans(); if (!b.k) return brakU(); return o("Twó
     [/(klucz|wlacz\w* ai)/, "Klucz AI jest potrzebny do czytania rachunków i urządzeń ze zdjęć. Jeśli masz go w Talerzyku, wklej ten sam.", "klucz", "Dodaj klucz"],
     [/zdjeci|sfotograf|tabliczk/, "Zrób zdjęcie urządzenia albo tabliczki z mocą. Z kluczem AI odczytam liczby.", "wyb", "Dodaj ze zdjęcia"],
     [/prywatn|gdzie (sa|ida) .*dane|kto .*widzi|bezpieczn\w* .*dan/, "Wszystko zostaje w Twojej przeglądarce. Do Google lub Anthropic trafia tylko to, co wyślesz do AI przez swój klucz. Z rachunku najpierw usuwam dane osobowe, jeszcze w telefonie."],
-    [/kopi\w*|przenies|nowy telefon/, "W „Więcej” dotknij „Zapisz kopię”, a na nowym telefonie „Wczytaj”.", "wiec", "Więcej"],
+    [/kopi\w*|przenies|nowy telefon/, "W „Więcej” dotknij „Zapisz kopię”, a na nowym telefonie „Wczytaj kopię”.", "wiec", "Więcej"],
     [/kwh .*(co to|znaczy)|co (to|znaczy) .*(kwh|kilowatogodz|wat\b|kilowat)/, "1 kWh to tyle, ile zużyje urządzenie o mocy 1000 W przez godzinę. Na przykład żarówka LED 8 W świeci na jednej kWh ok. 125 godzin."],
     [/czuwani|stand ?by|stop klatk/, function () { var s = 0; A.dane().urz.forEach(function (u) { s += A.roczne(u).sb * A.cenaU(u); }); return o("Czuwanie to prąd pobierany, gdy sprzęt jest „wyłączony”, ale wpięty." + (s > 3 ? " U Ciebie to ok. <b>" + zl(s) + " rocznie</b>." : "") + " Pomaga listwa z wyłącznikiem. Lodówki, routera i sprzętu medycznego nie odłączaj."); }],
     [/fotowolt|panel\w* slon|magazyn energii/, "Fotowoltaika opłaca się najbardziej, gdy zużywasz prąd w dzień. Zanim podpiszesz umowę, porównaj kilka ofert i policz zwrot dla swojego zużycia. Uważaj na sprzedawców, którzy naciskają na szybki podpis."],

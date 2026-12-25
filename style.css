@@ -25,8 +25,6 @@ a{color:var(--nieb)}
 /* licznik */
 .licz{background:linear-gradient(180deg,#1d3055,#12203a);color:#fff;border-radius:18px;padding:16px;margin-bottom:12px;position:relative}
 .licz .t{display:flex;justify-content:space-between;color:#c3d0e8;font-size:.95rem}
-.beb{display:flex;align-items:flex-end;gap:4px;margin:10px 0 12px;font:700 3.2rem/1 BarlowC,sans-serif}
-.beb i{font-style:normal;width:46px;height:66px;display:grid;place-items:center;border-radius:7px;background:linear-gradient(180deg,#0a1220 0,#26375a 24%,#2f4470 50%,#26375a 76%,#0a1220 100%);box-shadow:inset 0 0 0 1px #40557f}.beb i.z{color:#7f91b3}.beb i.u{background:linear-gradient(180deg,#3a0b08 0,#a8281f 24%,#c23a30 50%,#a8281f 76%,#3a0b08 100%);box-shadow:inset 0 0 0 1px #e0756c}.beb span{font:700 1.2rem Barlow;margin:0 0 6px 6px}
 .kwoty{display:grid;grid-template-columns:1fr 1fr;gap:10px}.kwoty div{background:rgba(255,255,255,.09);border-radius:12px;padding:8px 12px}.kwoty b{display:block;font:700 1.6rem/1.15 BarlowC,sans-serif}.kwoty small{color:#c3d0e8;font-size:.9rem}
 /* paski jak na etykiecie energetycznej */
 .rank{list-style:none;margin:0;padding:0}.rank li+li{margin-top:4px}
@@ -73,7 +71,7 @@ details{margin-top:12px}summary{min-height:44px;display:flex;align-items:center;
 table{width:100%;border-collapse:collapse;margin-top:10px}td{padding:7px 0;border-top:1px solid var(--line)}td+td{text-align:right;font-weight:700;white-space:nowrap}
 #toast{position:fixed;inset:auto 16px calc(84px + env(safe-area-inset-bottom));margin:0 auto;width:fit-content;max-width:calc(100% - 32px);padding:12px 18px;border:0;border-radius:14px;background:#12203a;color:#fff;font-weight:700;box-shadow:0 0 0 1px #40557f}
 .stopka{text-align:center;padding:8px}.stopka a{display:inline-block;padding:10px}
-@media(max-width:350px){.beb i{width:38px;height:56px}.beb{font-size:2.7rem}.siatka{gap:0 8px}.urz{gap:8px}.mini{width:46px;height:46px}main{padding-left:12px;padding-right:12px}}
+@media(max-width:350px){.duza b{font-size:3.2rem}.siatka{gap:0 8px}.urz{gap:8px}.mini{width:46px;height:46px}main{padding-left:12px;padding-right:12px}}
 #rZam{margin-top:12px}
 
 select{width:100%;height:50px;margin-top:4px;padding:0 12px;border:1.5px solid #7c8aa5;border-radius:12px;background:var(--card);font-weight:500}
@@ -102,3 +100,15 @@ select{width:100%;height:50px;margin-top:4px;padding:0 12px;border:1.5px solid #
 .kolo .m{font-size:11px}#rapT .rapK td:first-child{position:relative;padding-left:22px}#rapT .rapK td i{position:absolute;left:0;top:50%;margin:-6px 0 0}
 .liczK .lnk{margin-top:6px}
 #netT{display:block;width:100%;margin-top:6px;padding:10px;border:1px solid var(--mut);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;resize:vertical}.stan p{margin:0}.zr{margin-top:8px!important;font-size:.95rem}.zr a{color:var(--nieb);overflow-wrap:anywhere}.gsz{display:block;width:100%;height:58px;margin-top:8px;border:0}
+
+/* v6 */
+.lT{color:#c3d0e8}.duza{margin:2px 0 12px;font-size:1.15rem;font-weight:700}.duza b{font:700 3.8rem/1 BarlowC,sans-serif;margin-right:4px}.skad{margin-top:10px;color:#c3d0e8;font-size:.95rem}
+.krok p{margin:4px 0 12px}.krok .btn .iko{width:24px;height:24px}.karta>h3+.op{margin-top:2px}
+.kateg li>div:not(.wK){display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 0}.kateg .pust{background:none;border:2px solid var(--mut)}.rank+.kateg{border-top:1px solid var(--line)}
+.suma{margin:4px 0 -6px}.urz em{font-style:normal;white-space:nowrap;padding:1px 7px;border-radius:99px;background:var(--bg);font-size:.82rem}
+.zeg{width:56px;height:56px;border-radius:14px;align-content:center;gap:1px}.zeg .iko{width:24px;height:24px}.zeg small{font-size:.78rem;font-weight:700;line-height:1.1}
+#uFoto{align-content:center}#uFoto small{font-weight:700;font-size:.9rem}.nsz{grid-template-columns:minmax(0,1fr) 84px}.pyt{margin-top:16px;font-weight:700}.pyt+.seg{margin-top:6px}#uPola .op,.siatka+.op{margin-top:8px;font-size:.95rem}
+.sek{margin-top:18px}
+.wybT{display:grid;margin-top:8px}.wybT button{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;font-weight:700;line-height:1.25}.wybT button:first-child{border:0}.wybT small{display:block;color:var(--mut);font-weight:500;font-size:.95rem}.wybT i{flex:none;width:24px;height:24px;border:2px solid #7c8aa5;border-radius:50%}.wybT [aria-pressed=true] i{border:7px solid var(--nieb)}
+#aiWiec{margin-top:6px}.ilD{align-items:center}.ilD b{flex:1}
+.wiersz .btn{line-height:1.2}#kwOtworz{margin-top:10px}.symL li{padding:7px 0}#dopT .symL{margin-top:12px}#tarInfo label+.op{margin-top:8px}
