@@ -42,6 +42,7 @@ window.KATALOG = [
 ["oczyszczacz","Oczyszczacz powietrza","glosnik","Cały dom","h",40,1,1,8,0,7,6,0,"oczyszczacz"],
 ["osuszacz","Osuszacz powietrza","glosnik","Cały dom","h",250,1,.5,8,0,7,6,0,"osuszacz"],
 ["akwarium","Akwarium","akwarium","Cały dom","h",60,1,0,14,0,7,12,0,"akwari"],
+["piec","Piec CO (sterownik, podajnik)","grzejnik","Garaż i ogród","h",80,.6,5,24,0,7,7,0,"piec kociol sterownik podajnik"],
 ["pompaco","Pompa obiegowa CO","pompa","Garaż i ogród","h",25,1,0,24,0,7,8,0,"obiegow"],
 ["pompaciepla","Pompa ciepła","pompa","Garaż i ogród","r",0,1,0,3500,0,7,12,0,"pomp ciepl"],
 ["hydrofor","Hydrofor","pompa","Garaż i ogród","h",1000,1,0,.5,0,7,12,0,"hydrofor studni"],
@@ -59,3 +60,16 @@ window.STAWKI = {
   2027: { e: { G11: [.4982, .4982], G12: [.5656, .3718], G12w: [.5821, .4235] }, d: { G11: [.3375, .3375], G12: [.3905, .0744], G12w: [.4160, .0822] }, s: { G11: [6.21, 11.26], G12: [9.59, 16.25], G12w: [10.32, 16.90] }, kwh: .005 + .0358 + .0064 + .00341, ab: 4.59, moc: [4.29, 10.31, 17.18, 24.05] }
 };
 window.VAT = 1.23;
+/* Kategorie na wykresie: [id, nazwa, kolor, ikona, urządzenia] */
+window.KATEGORIE = [
+["ogrz","Ogrzewanie","#d9482b","grzejnik","grzejnik podloga piec pompaco pompaciepla"],
+["woda","Ciepła woda","#1f8fd1","bojler","bojler przeplywowy"],
+["gotow","Gotowanie","#ef9a1a","plyta","plyta kuchenka piekarnik mikrofala czajnik ekspres okap frytkownica toster robot"],
+["chlod","Lodówka i zamrażarka","#27b3a5","lodowka","lodowka zamrazarka"],
+["pranie","Pranie i zmywanie","#7a5bd0","pralka","pralka suszarka zmywarka zelazko"],
+["swiatlo","Oświetlenie","#e5c400","zarowka","led zarowka"],
+["biuro","Biuro i kamery","#2b5fc4","komputer","komputer laptop monitor drukarka router telefon kamery"],
+["tv","Telewizor i rozrywka","#c7428f","telewizor","telewizor dekoder konsola glosnik"],
+["auto","Samochód i rower","#4f8f2f","auto","auto hulajnoga"],
+["inne","Pozostałe","#8a6a4f","wtyczka",""]
+];
