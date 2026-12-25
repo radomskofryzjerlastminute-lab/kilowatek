@@ -558,6 +558,12 @@
   $('foto').onclick = () => $('fotoP').click();
   $('fotoP').onchange = async e => { const F = [...e.target.files], f = F[0]; e.target.value = ''; if (!f) return; if (F.length > 1) return wieleZdjec(F); try { const im = await obraz(f); zam(() => { edytuj(noweU('inne', { n:'', f:kwadrat(im, 240) }), true); czytajU(im); }); } catch { toast('Nie udało się wczytać zdjęcia'); } };
 
+  // zdjęcie od asystenta: 0 urządzenie, 1 rachunek, 2 licznik. Dalej działa zwykła obsługa danego okna.
+  function zdjKot(f, co){
+    if (co === 0) { obraz(f).then(im => { edytuj(noweU('inne', { n:'', f:kwadrat(im, 240) }), true); czytajU(im); }).catch(() => toast('Nie udało się wczytać zdjęcia')); return; }
+    if (co === 1) { idz('rach'); rachunek(); } else { idz('rach'); stanOkno(); $('lS').blur(); }
+    try { const t = new DataTransfer(), i = $(co === 1 ? 'rFotoP' : 'lFotoP'); t.items.add(f); i.files = t.files; i.dispatchEvent(new Event('change')); } catch { toast('Dodaj zdjęcie przyciskiem na ekranie'); }
+  }
   // kilka zdjęć naraz: jedno zdjęcie = jedno urządzenie
   async function wieleZdjec(F){
     const el = $('fotoS'); if (!maAI()) { el.innerHTML = bezKlucza('Do rozpoznania kilku zdjęć naraz potrzebny jest klucz AI.'); return; } F = F.slice(0, 20);
@@ -884,7 +890,7 @@
 
   // ---------- łącznik dla asystenta ----------
   window.KW_KOT = {
-    dane: () => D, bilans, netTekst, prognoza, wymiana, noweK: u => NOWE[u.k] ? Math.min(roczne(u).all / (u.szt || 1), NOWE[u.k](u)) : null, dopasuj, ustawCel: n => { const st = D.ust.cel; D.ust.cel = n; zapisz(); return () => { D.ust.cel = st; zapisz(); }; }, miesiace, mNaz, grupy, osoby, symLicz, ustawOs: n => { D.ust.os = n; zapisz(); }, katalog: () => K, roczne, mKwh, mZl, cenaU, suma, dom, rady, porTaryf, strefa, licznik, rachP, analizaR, ceny, stale, czasU, godz, zl, kwh, fmt, fmt1, noweU,
+    dane: () => D, foto: zdjKot, bilans, netTekst, prognoza, wymiana, noweK: u => NOWE[u.k] ? Math.min(roczne(u).all / (u.szt || 1), NOWE[u.k](u)) : null, dopasuj, ustawCel: n => { const st = D.ust.cel; D.ust.cel = n; zapisz(); return () => { D.ust.cel = st; zapisz(); }; }, miesiace, mNaz, grupy, osoby, symLicz, ustawOs: n => { D.ust.os = n; zapisz(); }, katalog: () => K, roczne, mKwh, mZl, cenaU, suma, dom, rady, porTaryf, strefa, licznik, rachP, analizaR, ceny, stale, czasU, godz, zl, kwh, fmt, fmt1, noweU,
     ustawU: u => { const i = D.urz.findIndex(x => x.id === u.id), st = i >= 0 ? D.urz[i] : null; if (i >= 0) D.urz[i] = u; else D.urz.push(u); zapisz(); return () => { D.urz = D.urz.filter(x => x.id !== u.id); if (st) D.urz.push(st); zapisz(); }; },
     dodajWiele: L => { D.urz = D.urz.concat(L); zapisz(); const ids = L.map(u => u.id); return () => { D.urz = D.urz.filter(x => !ids.includes(x.id)); zapisz(); }; },
     usunU: id => { const u = D.urz.find(x => x.id === id); D.urz = D.urz.filter(x => x !== u); zapisz(); return () => { D.urz.push(u); zapisz(); }; },
